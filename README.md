@@ -425,3 +425,78 @@ A complete Postman collection is included in the project root: `CargoTrace.postm
 ---
 
 **CargoTrace™** &bull; Web Programming 2 Final Project &bull; *Build it. Test it. Explain it.*
+
+
+---
+
+# 🇮🇩 Panduan Belajar & Dokumentasi Bahasa Indonesia
+
+Bagian ini disediakan khusus untuk membantu mahasiswa memahami arsitektur, aturan bisnis, dan alur kode sistem CargoTrace untuk persiapan **UAS Code Ownership Interview**.
+
+## 1. Konsep & Arsitektur Sistem
+
+CargoTrace memisahkan kode menjadi beberapa lapisan (*Layered Architecture*):
+1. **Routing & Middleware (`routes/web.php`, `routes/api.php`):** Mengarahkan permintaan browser/API dan memfilter hak akses menggunakan middleware `role` dan `auth`.
+2. **Controller (`app/Http/Controllers/`):** Bertanggung jawab hanya menerima input HTTP dari pengguna dan mengembalikan view atau JSON.
+3. **Service Layer (`app/Services/`):** Pusat aturan bisnis (otak aplikasi):
+   - `ShipmentService`: Mengatur pembuatan pengiriman dan memvalidasi transisi status (tidak boleh melompat atau kembali ke status awal).
+   - `TrackingService`: Mengelola penambahan titik lokasi perjalanan secara kronologis (tidak boleh menimpa riwayat masa lalu).
+   - `EtaService`: Menghitung jam keterlambatan antara jadwal rencana vs perkiraan tiba revisi, serta menetapkan level delay (`LOW`, `MEDIUM`, `HIGH`).
+   - `ExceptionService`: Menangani kendala kargo seperti pemeriksaan bea cukai, cuaca buruk, atau kerusakan, serta mencatat waktu solusinya.
+   - `ExternalApiService`: Memanggil API cuaca live dari satelit Open-Meteo dengan mekanisme perlindungan (*fallback*) jika internet offline.
+4. **Model Eloquent (`app/Models/`):** Menghubungkan tabel database dan mendefinisikan relasi seperti `hasMany`, `belongsTo`.
+
+---
+
+## 2. Alur Status Pengiriman (State Machine)
+
+Pengiriman kargo mengikuti alur searah yang ketat:
+$$\text{DIBUAT (CREATED)} \longrightarrow \text{DIPESAN (BOOKED)} \longrightarrow \text{DIJEMPUT (PICKED\_UP)} \longrightarrow \text{TRANSIT (IN\_TRANSIT)} \longrightarrow \text{TERKIRIM (DELIVERED)}$$
+
+- **Aturan Terminal:** Status `DELIVERED` adalah status akhir permanen. Setelah barang terkirim, sistem menolak penambahan status baru.
+- **Pembatalan:** Kargo dapat diubah statusnya menjadi `CANCELLED` selama belum terkirim.
+
+---
+
+## 3. Rumus Perhitungan Keterlambatan (ETA Delay)
+
+Sistem membandingkan waktu perkiraan tiba terbaru (*Estimated Arrival / ETA*) dengan jadwal tiba awal (*Expected Arrival*):
+- Jika $\text{ETA} \le \text{Jadwal Awal}$: Status **Tepat Waktu (ON-TIME)**, Severity = `NONE`.
+- Jika $\text{ETA} > \text{Jadwal Awal}$: Status **Terlambat (DELAYED)**.
+  - Delay $\le 6$ Jam: Tingkat keparahan **`LOW` (Rendah)**.
+  - Delay $6 - 24$ Jam: Tingkat keparahan **`MEDIUM` (Sedang)**.
+  - Delay $> 24$ Jam: Tingkat keparahan **`HIGH` (Tinggi / Kritis)**.
+
+---
+
+## 4. Akun Pengujian & Hak Akses (RBAC)
+
+1. **Administrator (`admin@cargotrace.com` / `password123`):**
+   - Mengelola master data operator pelayaran dan pelabuhan.
+   - Memantau dasbor global dan seluruh riwayat pengiriman.
+   - Melihat catatan jejak audit (*security audit logs*).
+2. **Operator Logistik (`operator@cargotrace.com` / `password123`):**
+   - Membuat pengiriman kargo baru.
+   - Memasukkan titik singgah perjalanan (*tracking events*).
+   - Mencatat kendala lapangan (*exceptions*) dan menyelesaikan investigasi.
+3. **Pelanggan / Klien (`customer@acme.com` / `password123`):**
+   - Hanya dapat melihat kargo miliknya sendiri (terisolasi aman di server via `ShipmentPolicy`).
+   - Melihat rute peta, cuaca, dan timeline perjalanan.
+   - Menerima notifikasi peringatan jika terjadi kendala.
+
+---
+
+## 5. Perintah Berguna untuk Demonstrasi
+
+- **Menjalankan Server Web:**
+  ```powershell
+  php artisan serve
+  ```
+- **Menjalankan Pengujian Otomatis (24 Test):**
+  ```powershell
+  php artisan test
+  ```
+- **Mengisi Ulang Database dengan Data Demonstrasi:**
+  ```powershell
+  php artisan migrate:fresh --seed
+  ```
