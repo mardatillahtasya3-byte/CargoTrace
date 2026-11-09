@@ -1,0 +1,427 @@
+# CargoTrace™ — Global Shipment Visibility & Tracking Platform
+
+[![Laravel Version](https://img.shields.io/badge/Laravel-12.x-red.svg)](https://laravel.com)
+[![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-blue.svg)](https://php.net)
+[![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20SQLite-orange.svg)](https://www.mysql.com/)
+[![Tests](https://img.shields.io/badge/Tests-24%20Passed%20%28100%25%29-emerald.svg)](tests)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+> **Web Programming 2 — Final Project (UAS)**  
+> *A software portfolio project demonstrating robust engineering, clean architecture, business domain rules, REST APIs, interactive mapping, automated testing, and third-party service integration.*
+
+---
+
+## 1. Executive Summary & Problem-Solution Statement
+
+### The Problem
+In modern international freight forwarding and supply chain logistics:
+1. **Fragmented Information:** Milestone updates and vessel tracking are scattered across proprietary carrier platforms, spreadsheets, and manual emails.
+2. **Blind Spots for Customers:** Consignees and shippers lack clear visibility into cargo location, historical transit logs, and revised ETAs.
+3. **Hidden Exceptions:** Customs holds, adverse maritime weather, and port congestion are not escalated proactively, leading to missed production deadlines and demurrage fees.
+4. **Lack of Operational Prioritization:** Logistics operators lack a centralized control tower to filter shipments by delay severity and intervene promptly.
+
+### The Solution: CargoTrace
+**CargoTrace** is a global shipment visibility and tracking platform built on Laravel that bridges the gap between logistics operators, carrier networks, and enterprise customers:
+- **Strict Shipment Lifecycle:** Deterministic backend state machine governing progress from booking to physical delivery.
+- **Audit-Grade Chronological Timeline:** Immutable event ledger preventing retro-dated updates or overwriting historical events.
+- **Algorithmic ETA & Delay Engine:** Dynamic calculation of schedule deviations, automatic classification of delay severity (`LOW`, `MEDIUM`, `HIGH`), and configurable group scenario thresholds.
+- **Exception Management Hub:** Structured escalation, tracking, and resolution workflow for operational exceptions (`CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, etc.).
+- **Interactive Geospatial Visibility:** Integrated **Leaflet.js** and **OpenStreetMap** with polyline route visualization, waypoint popups, and live weather telemetry from **Open-Meteo**.
+- **Role-Based Access Control (RBAC):** Strict server-side policies segregating Administrator, Logistics Operator, and Customer data access.
+- **RESTful API with Sanctum:** Full JSON API specification with token authentication, validation, pagination, and error isolation.
+
+---
+
+## 2. System Architecture
+
+CargoTrace strictly separates HTTP presentation, domain business rules, and data persistence:
+
+```mermaid
+flowchart TD
+    Browser["Client Browser / Mobile App / Postman"]
+    
+    subgraph Routing_Middleware ["HTTP & Security Layer"]
+        Routes["Web & API Routes (routes/web.php, routes/api.php)"]
+        AuthMid["Auth Middleware (Session / Laravel Sanctum)"]
+        RoleMid["Role Middleware (EnsureRole)"]
+        Policy["ShipmentPolicy (Gate Authorization)"]
+    end
+
+    subgraph Controller_Layer ["Controllers Layer"]
+        WebCtrl["Web Controllers (ShipmentController, DashboardController, etc.)"]
+        ApiCtrl["API Controllers (Api/ShipmentController, Api/TrackingController, etc.)"]
+    end
+
+    subgraph Service_Layer ["Domain Service Layer (Business Logic)"]
+        ShipmentService["ShipmentService (Lifecycle & Transitions)"]
+        TrackingService["TrackingService (Historical Timelines & Milestones)"]
+        EtaService["EtaService (Delay Engine & Severity Evaluation)"]
+        ExceptionService["ExceptionService (Exception Logging & Resolution)"]
+        ExternalApiService["ExternalApiService (Open-Meteo & Weather Telemetry)"]
+    end
+
+    subgraph Data_Layer ["Persistence & External Services"]
+        Eloquent["Eloquent ORM (Models & Relations)"]
+        Database[("MySQL 8+ / SQLite Database")]
+        WeatherAPI["External Weather API (Open-Meteo REST Service)"]
+    end
+
+    Browser --> Routes
+    Routes --> AuthMid --> RoleMid --> Policy
+    Policy --> WebCtrl & ApiCtrl
+    WebCtrl --> Service_Layer
+    ApiCtrl --> Service_Layer
+    ShipmentService & TrackingService & EtaService & ExceptionService --> Eloquent
+    ExternalApiService --> WeatherAPI
+    Eloquent --> Database
+```
+
+---
+
+## 3. Entity-Relationship Diagram (ERD) & Data Dictionary
+
+```mermaid
+erDiagram
+    USERS ||--o{ SHIPMENTS : "customer owns"
+    USERS ||--o{ TRACKING_EVENTS : "logged by"
+    USERS ||--o{ SHIPMENT_EXCEPTIONS : "logged/resolved by"
+    USERS ||--o{ NOTIFICATIONS : "receives"
+    USERS ||--o{ AUDIT_LOGS : "triggers"
+    
+    CARRIERS ||--o{ SHIPMENTS : "transports"
+    LOCATIONS ||--o{ SHIPMENTS : "origin"
+    LOCATIONS ||--o{ SHIPMENTS : "destination"
+    LOCATIONS ||--o{ TRACKING_EVENTS : "milestone at"
+    
+    SHIPMENTS ||--o{ SHIPMENT_ITEMS : "contains"
+    SHIPMENTS ||--o{ TRACKING_EVENTS : "appends"
+    SHIPMENTS ||--o{ SHIPMENT_EXCEPTIONS : "experiences"
+    SHIPMENTS ||--o{ NOTIFICATIONS : "relates to"
+
+    USERS {
+        bigint id PK
+        string name
+        string email UK
+        string password
+        string role "admin | operator | customer"
+        string phone
+        string company_name
+        timestamp created_at
+    }
+
+    CARRIERS {
+        bigint id PK
+        string code UK
+        string name
+        string service_type "OCEAN | AIR | GROUND | MULTIMODAL"
+        string contact_email
+        boolean is_active
+    }
+
+    LOCATIONS {
+        bigint id PK
+        string code UK
+        string name
+        string type "PORT | AIRPORT | HUB | WAREHOUSE"
+        string city
+        string country
+        string country_code
+        decimal latitude
+        decimal longitude
+    }
+
+    SHIPMENTS {
+        bigint id PK
+        string shipment_number UK
+        bigint customer_id FK
+        bigint carrier_id FK
+        bigint origin_location_id FK
+        bigint destination_location_id FK
+        string cargo_type
+        decimal total_weight_kg
+        datetime expected_departure
+        datetime expected_arrival
+        datetime estimated_arrival
+        string current_status "CREATED | BOOKED | PICKED_UP | IN_TRANSIT | DELIVERED | CANCELLED"
+        string delay_status "ON_TIME | DELAYED"
+        decimal delay_duration_hours
+        string delay_severity "NONE | LOW | MEDIUM | HIGH"
+    }
+
+    TRACKING_EVENTS {
+        bigint id PK
+        bigint shipment_id FK
+        string event_type
+        string status
+        bigint location_id FK
+        string location_name
+        decimal latitude
+        decimal longitude
+        datetime event_time
+        text description
+        boolean is_exception
+        bigint created_by_user_id FK
+    }
+
+    SHIPMENT_EXCEPTIONS {
+        bigint id PK
+        bigint shipment_id FK
+        string exception_type "CUSTOMS_HOLD | WEATHER_DELAY | PORT_CONGESTION | DAMAGED | MISROUTED | DOCUMENTATION_ISSUE"
+        string severity "LOW | MEDIUM | HIGH"
+        string status "OPEN | INVESTIGATING | RESOLVED"
+        text description
+        datetime detected_at
+        datetime resolved_at
+        text resolution_notes
+    }
+```
+
+### Data Dictionary Summary
+| Table | Primary Key | Foreign Keys | Key Constraints & Indexes |
+|---|---|---|---|
+| `users` | `id` | - | `email` (UNIQUE), `role` (INDEX) |
+| `carriers` | `id` | - | `code` (UNIQUE) |
+| `locations` | `id` | - | `code` (UNIQUE), `(latitude, longitude)` |
+| `shipments` | `id` | `customer_id`, `carrier_id`, `origin_location_id`, `destination_location_id` | `shipment_number` (UNIQUE), `current_status` (INDEX), `delay_status` (INDEX) |
+| `shipment_items` | `id` | `shipment_id` (CASCADE) | `hs_code` |
+| `tracking_events` | `id` | `shipment_id` (CASCADE), `location_id`, `created_by_user_id` | `event_time` (INDEX), chronological validation |
+| `shipment_exceptions`| `id` | `shipment_id` (CASCADE), `logged_by_user_id`, `resolved_by_user_id` | `status` (INDEX), `exception_type` (INDEX) |
+| `notifications` | `id` | `user_id` (CASCADE), `shipment_id` | `is_read` (INDEX) |
+| `audit_logs` | `id` | `user_id` | `entity_type` (INDEX), `created_at` (INDEX) |
+
+---
+
+## 4. Key Business Rules & Domain Logic
+
+### A. Shipment Lifecycle & State Progression
+The platform enforces a unidirectional lifecycle state machine via `App\Services\ShipmentService`:
+$$\text{CREATED} \longrightarrow \text{BOOKED} \longrightarrow \text{PICKED\_UP} \longrightarrow \text{IN\_TRANSIT} \longrightarrow \text{DELIVERED}$$
+- **Forward-Only Rule:** Status jumps cannot skip mandatory stages or revert backwards.
+- **Terminal State Rule:** Once a shipment reaches `DELIVERED`, it is permanently locked. No further tracking events or status modifications can be applied.
+- **Cancellation Rule:** Any active non-terminal status may transition to `CANCELLED` when authorized.
+
+### B. ETA & Delay Calculation Engine (`EtaService`)
+Whenever an updated estimated arrival is recorded:
+$$\text{Delay Hours} = \max\left(0, \frac{\text{Revised ETA} - \text{Scheduled Arrival}}{3600 \text{ seconds}}\right)$$
+
+**Severity Thresholds:**
+- $\text{Delay} = 0$: `NONE` (On-Time)
+- $0 < \text{Delay} \le 6\text{ hours}$: `LOW`
+- $6 < \text{Delay} \le 24\text{ hours}$: `MEDIUM`
+- $\text{Delay} > 24\text{ hours}$: `HIGH`
+
+### C. Configurable Group Scenarios (UAS Brief Slide 23)
+The system supports unique group parameters through `config/cargotrace.php` or `.env`:
+- **Group A (Active Default):** Southeast Asia $\rightarrow$ Europe &bull; Delay Threshold: **12 Hours** &bull; Primary Exception: `CUSTOMS_HOLD`
+- **Group B:** Asia $\rightarrow$ North America &bull; Delay Threshold: **18 Hours** &bull; Primary Exception: `WEATHER_DELAY`
+- **Group C:** Southeast Asia $\rightarrow$ Australia &bull; Delay Threshold: **24 Hours** &bull; Primary Exception: `DOCUMENTATION_ISSUE`
+
+### D. Weather Telemetry & External API Fallback
+- Calls the **Open-Meteo API** (`https://api.open-meteo.com/v1/forecast`) for coordinates of the current waypoint.
+- Extracts live temperature, humidity, wind velocity, and WMO weather codes.
+- **Resilience:** Implements a 3-second timeout and catches connection failures gracefully without crashing, falling back to simulated regional maritime state indicators.
+
+---
+
+## 5. User Roles & Access Control Matrix
+
+| Role | Dashboard | View Shipments | Create / Edit Shipments | Add Tracking Events | Manage Exceptions | Master Data & Audit Logs |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Administrator** | &check; (Global) | &check; (All) | &check; | &check; | &check; | &check; |
+| **Logistics Operator** | &check; (Global) | &check; (All) | &check; | &check; | &check; | &cross; |
+| **Customer** | &check; (Own data) | &check; (Own only) | &cross; | &cross; | &cross; (Read only) | &cross; |
+
+---
+
+## 6. Demo Accounts (1-Click Login in Web UI)
+
+For quick demonstration during examiner interviews, direct 1-click login buttons are provided on the login page:
+
+| Role | Demo Email | Password | Access Scope |
+|---|---|---|---|
+| **Administrator** | `admin@cargotrace.com` | `password123` | Complete system control, master data, audit trail |
+| **Logistics Operator** | `operator@cargotrace.com` | `password123` | Operations tower, tracking events, exceptions |
+| **Customer (Acme)** | `customer@acme.com` | `password123` | Client portal, own shipments (SE Asia $\rightarrow$ Europe & Australia) |
+| **Customer (Pacific)**| `customer@pacific.com` | `password123` | Client portal, electronics shipments (Asia $\rightarrow$ North America) |
+
+---
+
+## 7. Installation & Setup Guide
+
+### Option 1: Zero-Config Quick Start (SQLite — Works Out-of-the-Box)
+1. Clone or open the repository:
+   ```bash
+   cd cargotrace
+   ```
+2. Copy the environment configuration:
+   ```bash
+   cp .env.example .env
+   ```
+3. Generate application key:
+   ```bash
+   php artisan key:generate
+   ```
+4. Run migrations and seed realistic demonstration data:
+   ```bash
+   php artisan migrate:fresh --seed
+   ```
+5. Start local server:
+   ```bash
+   php artisan serve
+   ```
+6. Open in browser: [http://127.0.0.1:8000](http://127.0.0.1:8000)
+
+### Option 2: MySQL Setup (e.g. XAMPP / Laragon / Cloud MySQL)
+1. Open MySQL and create a database named `cargotrace`:
+   ```sql
+   CREATE DATABASE cargotrace CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+2. Edit `.env`:
+   ```env
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=cargotrace
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
+3. Run migrations and seeders:
+   ```bash
+   php artisan migrate:fresh --seed
+   ```
+4. Launch the application:
+   ```bash
+   php artisan serve
+   ```
+
+---
+
+## 8. Automated Test Suite
+
+CargoTrace includes **24 automated feature and unit tests** with **78 assertions** covering authentication, state machine transitions, delay math, authorization barriers, and REST APIs.
+
+### Running the Tests:
+```bash
+php artisan test
+```
+
+### Test Evidence:
+```text
+   PASS  Tests\Unit\ExampleTest
+  ✓ that true is true
+
+   PASS  Tests\Feature\AuthTest
+  ✓ unauthenticated user cannot access dashboard
+  ✓ unauthenticated request to protected api returns 401
+  ✓ user can login via web with valid credentials
+  ✓ user cannot login with invalid password
+  ✓ api login returns valid sanctum token
+
+   PASS  Tests\Feature\ShipmentLifecycleTest
+  ✓ shipment is created with created status
+  ✓ valid lifecycle status transitions
+  ✓ invalid status transition is rejected
+  ✓ terminal delivered status cannot be overridden
+
+   PASS  Tests\Feature\EtaDelayRuleTest
+  ✓ on time shipment evaluates correctly
+  ✓ minor delay evaluates as low severity
+  ✓ moderate delay evaluates as medium severity
+  ✓ critical delay evaluates as high severity
+  ✓ configurable threshold exceeded check
+
+   PASS  Tests\Feature\ShipmentAuthorizationTest
+  ✓ customer can view own shipment
+  ✓ customer cannot view another customers shipment
+  ✓ customer cannot access shipment creation
+  ✓ operator and admin can view any shipment
+
+   PASS  Tests\Feature\RestApiTest
+  ✓ api shipments listing with sanctum
+  ✓ api shipment creation
+  ✓ api tracking event creation
+  ✓ api dashboard stats endpoint
+
+  Tests:    24 passed (78 assertions)
+  Duration: 1.78s
+```
+
+---
+
+## 9. REST API & Postman Collection
+
+A complete Postman collection is included in the project root: `CargoTrace.postman_collection.json`.
+
+### Endpoints Overview:
+
+#### 1. Authentication
+- `POST /api/register` — Register a customer account
+- `POST /api/login` — Exchange credentials for a Bearer API token
+- `POST /api/logout` — Revoke token (Sanctum)
+- `GET  /api/user` — Authenticated user details
+
+#### 2. Operations & Telemetry
+- `GET /api/dashboard/stats` — Live metrics, status/carrier distributions
+- `GET /api/weather?latitude={lat}&longitude={lng}` — External weather condition telemetry
+
+#### 3. Shipments
+- `GET    /api/shipments` — Paginated shipments list with filters (`status`, `carrier_id`, `delay_status`, `search`)
+- `POST   /api/shipments` — Create shipment order with manifest items
+- `GET    /api/shipments/{id}` — Full shipment details, waypoints, and exceptions
+- `PUT    /api/shipments/{id}` — Update shipment specs
+- `DELETE /api/shipments/{id}` — Soft delete shipment (Admin)
+
+#### 4. Tracking & Exceptions
+- `GET   /api/shipments/{id}/tracking` — Chronological timeline of tracking events
+- `POST  /api/shipments/{id}/tracking` — Append waypoint and advance status
+- `GET   /api/shipments/{id}/exceptions` — List exceptions for shipment
+- `POST  /api/shipments/{id}/exceptions` — Log new exception (`CUSTOMS_HOLD`, etc.)
+- `PATCH /api/exceptions/{id}` — Resolve exception with resolution notes
+
+---
+
+## 10. Deployment Guide (Cloud / VPS)
+
+### Production Checklist:
+1. Set production environment variables in `.env`:
+   ```env
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_URL=https://your-domain.com
+   ```
+2. Optimize Laravel configuration and route caches:
+   ```bash
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
+   ```
+3. Run migrations on the production database:
+   ```bash
+   php artisan migrate --force --seed
+   ```
+4. Web Server Configuration (Nginx):
+   Point root directory to the `/public` folder and pass PHP requests to `php-fpm`.
+
+---
+
+## 11. Known Limitations & Future Work
+
+- **Physical GPS Telemetry:** Current waypoints are recorded via operator stations and REST API; future iterations could integrate direct AIS marine transponder streams.
+- **Real-Time WebSockets:** Real-time push updates can be enabled via Laravel Reverb / Pusher for live map coordinate streaming without page refreshes.
+- **Multilingual Support:** Localization files can be expanded to support Bahasa Indonesia alongside English.
+
+---
+
+## 12. Attribution & External Libraries
+
+- **Laravel Framework** ([laravel.com](https://laravel.com)) — Backend MVC architecture
+- **Laravel Sanctum** — SPA and API token authentication
+- **Leaflet.js** ([leafletjs.com](https://leafletjs.com)) — Mobile-friendly interactive maps
+- **OpenStreetMap** ([openstreetmap.org](https://www.openstreetmap.org)) — Map tiles and geographic data
+- **Chart.js** ([chartjs.org](https://www.chartjs.org)) — HTML5 canvas charting
+- **Open-Meteo API** ([open-meteo.com](https://open-meteo.com)) — Free open-source weather forecast API
+- **Tailwind CSS** ([tailwindcss.com](https://tailwindcss.com)) — Utility-first styling
+
+---
+
+**CargoTrace™** &bull; Web Programming 2 Final Project &bull; *Build it. Test it. Explain it.*
