@@ -3,7 +3,7 @@
 [![Laravel Version](https://img.shields.io/badge/Laravel-12.x-red.svg)](https://laravel.com)
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-blue.svg)](https://php.net)
 [![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20SQLite-orange.svg)](https://www.mysql.com/)
-[![Tests](https://img.shields.io/badge/Tests-24%20Passed%20%28100%25%29-emerald.svg)](tests)
+[![Tests](https://img.shields.io/badge/Tests-29%20Passed%20%28100%25%29-emerald.svg)](tests)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Web Programming 2 — Final Project (UAS)**  
@@ -27,7 +27,7 @@ In modern international freight forwarding and supply chain logistics:
 - **Algorithmic ETA & Delay Engine:** Dynamic calculation of schedule deviations, automatic classification of delay severity (`LOW`, `MEDIUM`, `HIGH`), and configurable Group A/B/C scenario thresholds.
 - **Exception Management Hub:** Structured escalation, tracking, and resolution workflow for operational exceptions (`CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, etc.).
 - **Interactive Real-Time Fleet Map (`/peta-transportasi`):** Integrated **Leaflet.js** with multi-layer map switching (**OpenStreetMap**, **CARTO Light**, **Esri Satellite**), full-world initial overview without forced auto-zoom, unified pan D-pad + zoom slider controls, keyboard shortcuts, true fullscreen mode with fleet drawer, Pacific/dateline-aware route wrapping, live GPS simulation, and **Open-Meteo** weather telemetry on shipment detail maps.
-- **Extended Logistics Modules:** Freight Billing & Invoices (`/invoices`), Customer & User CRUD (`/users` with 10 seeded enterprise customers), Port/Customs EDI Integration Simulator (`/integrations`), AI ETA Predictor & Microservice Health (`/microservices`), and Group A/B/C Scenario Switcher (`/settings`).
+- **Extended Logistics Modules:** Freight Billing & Invoices (`/invoices`), separated Customer Management (`/customers` with 10 seeded enterprise customers) & Internal User Management (`/users`), Port/Customs EDI Integration Simulator (`/integrations`), AI ETA Predictor & Microservice Health (`/microservices`), and Group A/B/C Scenario Switcher (`/settings`).
 - **Role-Based Access Control (RBAC):** Strict server-side policies segregating Administrator, Logistics Operator, and Customer data access.
 - **RESTful API with Sanctum:** Full JSON API specification with token/session authentication, live fleet positions, GPS IoT telemetry pings, validation, pagination, and error isolation.
 
@@ -303,7 +303,7 @@ For quick demonstration during examiner interviews, direct 1-click login buttons
 
 ## 8. Automated Test Suite
 
-CargoTrace includes **24 automated feature and unit tests** with **78 assertions** covering authentication, state machine transitions, delay math, authorization barriers, and REST APIs.
+CargoTrace includes **29 automated feature and unit tests** with **106 assertions** covering authentication, state machine transitions, delay math, authorization barriers, separated customer/user management, and REST APIs.
 
 ### Running the Tests:
 ```bash
@@ -347,7 +347,14 @@ php artisan test
   ✓ api tracking event creation
   ✓ api dashboard stats endpoint
 
-  Tests:    24 passed (78 assertions)
+   PASS  Tests\Feature\CustomerAndUserSeparationTest
+  ✓ admin sees separated pelanggan and user menus and scoped lists
+  ✓ operator can access customers but is forbidden from users
+  ✓ customer cannot access customers or users management
+  ✓ customers endpoint creates customer role and isolates internal users
+  ✓ users endpoint only creates internal roles and isolates customers
+
+  Tests:    29 passed (106 assertions)
   Duration: 1.78s
 ```
 
@@ -426,7 +433,16 @@ A complete Postman collection is included in the project root: `CargoTrace.postm
 
 ---
 
-## 12. Attribution & External Libraries
+## 12. AI Development Assistant & Tooling
+
+This project was developed with the assistance of:
+- **AI Coding Assistant / IDE:** **Google Antigravity** (Agentic AI Coding Assistant by Google DeepMind)
+- **AI Model:** **Gemini** (**Gemini 4 Hydrogen**)
+- **Scope of AI Assistance:** System architecture design (Laravel MVC, Domain Services, Policies & RBAC Middleware), database schema & seeders, Red & Cream Tailwind CSS UI implementation, interactive Leaflet.js fleet map & Open-Meteo integration, separation of Customer (`/customers`) and Internal User (`/users`) management, automated PHPUnit test suite, and bilingual technical documentation.
+
+---
+
+## 13. Attribution & External Libraries
 
 - **Laravel Framework** ([laravel.com](https://laravel.com)) — Backend MVC architecture
 - **Laravel Sanctum** — SPA and API token authentication
@@ -451,7 +467,7 @@ Bagian ini disediakan khusus untuk membantu memahami arsitektur, fitur terbaru, 
 
 CargoTrace memisahkan kode menjadi beberapa lapisan (*Layered Architecture*):
 1. **Routing & Middleware (`routes/web.php`, `routes/api.php`):** Mengarahkan permintaan browser/API dan memfilter hak akses menggunakan middleware `role` dan `auth`.
-2. **Controller (`app/Http/Controllers/`):** Bertanggung jawab menerima input HTTP dan mengembalikan view atau JSON (termasuk `MapController`, `UserController`, `InvoiceController`, `IntegrationController`, `MicroserviceController`, `SettingController`, dan `Api\FleetMapController`).
+2. **Controller (`app/Http/Controllers/`):** Bertanggung jawab menerima input HTTP dan mengembalikan view atau JSON (termasuk `MapController`, `CustomerController`, `UserController`, `InvoiceController`, `IntegrationController`, `MicroserviceController`, `SettingController`, dan `Api\FleetMapController`).
 3. **Service Layer (`app/Services/`):** Pusat aturan bisnis aplikasi:
    - `ShipmentService`: Mengatur pembuatan pengiriman dan memvalidasi transisi status (tidak boleh melompat atau kembali ke status awal).
    - `TrackingService`: Mengelola penambahan titik lokasi perjalanan secara kronologis.
@@ -462,7 +478,7 @@ CargoTrace memisahkan kode menjadi beberapa lapisan (*Layered Architecture*):
 4. **Antarmuka Utama & Peta Armada (`/peta-transportasi`):**
    - **Tampilan Login & Navbar Merah-Krem:** Latar gambar pelabuhan kargo ([cargo-bg.jpg](public/images/cargo-bg.jpg)) serta navbar responsif berukuran jelas.
    - **Peta Armada Interaktif:** Saat pertama kali dibuka menampilkan seluruh peta dunia tanpa auto-zoom, baru zoom saat armada dipilih; mendukung ganti layer (`Peta`, `Terang`, `Satelit`), kontrol D-pad + slider zoom terpadu, shortcut keyboard (`+`/`-`, `R`, `[`/`]`, `F`, `Esc`), mode layar penuh dengan drawer armada, rute lintas Pasifik, serta simulasi GPS real-time.
-   - **Data Pelanggan (10 Klien):** `CargoTraceSeeder` menyediakan 10 akun pelanggan (`role = customer`) yang langsung tersedia di dropdown pemesanan kargo (`/shipments/create`) dan halaman kelola pengguna (`/users`).
+   - **Data Pelanggan (10 Klien) & User Terpisah:** `CargoTraceSeeder` menyediakan 10 akun pelanggan (`role = customer`) yang langsung tersedia di dropdown pemesanan kargo (`/shipments/create`) dan halaman khusus **Pelanggan** (`/customers`), terpisah dari halaman **User** (`/users`) untuk manajemen akun internal (`admin` & `operator`).
 
 ---
 
@@ -510,7 +526,7 @@ Sistem membandingkan waktu perkiraan tiba terbaru (*Estimated Arrival / ETA*) de
   ```powershell
   php artisan serve
   ```
-- **Menjalankan Pengujian Otomatis (24 Test):**
+- **Menjalankan Pengujian Otomatis (29 Test):**
   ```powershell
   php artisan test
   ```
@@ -518,3 +534,12 @@ Sistem membandingkan waktu perkiraan tiba terbaru (*Estimated Arrival / ETA*) de
   ```powershell
   php artisan migrate:fresh --seed
   ```
+
+---
+
+## 6. AI yang Digunakan Saat Pembuatan Proyek
+
+Proyek **CargoTrace™** ini dikembangkan menggunakan bantuan AI berikut:
+- **Platform / Asisten AI:** **Google Antigravity** (Agentic AI Coding Assistant dari Google DeepMind)
+- **Model AI:** **Gemini** (**Gemini 4 Hydrogen**)
+- **Peran AI dalam Pembuatan Proyek:** Membantu perancangan arsitektur Laravel (MVC, Service Layer, Policy & Middleware RBAC), pembuatan migrasi/seeder/REST API, desain antarmuka Tailwind CSS tema Merah & Krem, integrasi peta armada interaktif Leaflet.js & Open-Meteo, pemisahan menu dan halaman **Pelanggan** (`/customers`) dan **User** (`/users`), penulisan automated tests (`php artisan test`), serta penyusunan dokumentasi README.
