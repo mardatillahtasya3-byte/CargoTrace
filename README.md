@@ -21,14 +21,15 @@ In modern international freight forwarding and supply chain logistics:
 4. **Lack of Operational Prioritization:** Logistics operators lack a centralized control tower to filter shipments by delay severity and intervene promptly.
 
 ### The Solution: CargoTrace
-**CargoTrace** is a global shipment visibility and tracking platform built on Laravel that bridges the gap between logistics operators, carrier networks, and enterprise customers:
-- **Strict Shipment Lifecycle:** Deterministic backend state machine governing progress from booking to physical delivery.
+**CargoTrace** is a global shipment visibility and tracking platform built on Laravel (styled in a **Red & Cream** theme with a cargo-port visual login experience) that bridges the gap between logistics operators, carrier networks, and enterprise customers:
+- **Strict Shipment Lifecycle:** Deterministic backend state machine governing progress from booking to physical delivery (with authorized Admin reopen support).
 - **Audit-Grade Chronological Timeline:** Immutable event ledger preventing retro-dated updates or overwriting historical events.
-- **Algorithmic ETA & Delay Engine:** Dynamic calculation of schedule deviations, automatic classification of delay severity (`LOW`, `MEDIUM`, `HIGH`), and configurable group scenario thresholds.
+- **Algorithmic ETA & Delay Engine:** Dynamic calculation of schedule deviations, automatic classification of delay severity (`LOW`, `MEDIUM`, `HIGH`), and configurable Group A/B/C scenario thresholds.
 - **Exception Management Hub:** Structured escalation, tracking, and resolution workflow for operational exceptions (`CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, etc.).
-- **Interactive Geospatial Visibility:** Integrated **Leaflet.js** and **OpenStreetMap** with polyline route visualization, waypoint popups, and live weather telemetry from **Open-Meteo**.
+- **Interactive Real-Time Fleet Map (`/peta-transportasi`):** Integrated **Leaflet.js** with multi-layer map switching (**OpenStreetMap**, **CARTO Light**, **Esri Satellite**), full-world initial overview without forced auto-zoom, unified pan D-pad + zoom slider controls, keyboard shortcuts, true fullscreen mode with fleet drawer, Pacific/dateline-aware route wrapping, live GPS simulation, and **Open-Meteo** weather telemetry on shipment detail maps.
+- **Extended Logistics Modules:** Freight Billing & Invoices (`/invoices`), Customer & User CRUD (`/users` with 10 seeded enterprise customers), Port/Customs EDI Integration Simulator (`/integrations`), AI ETA Predictor & Microservice Health (`/microservices`), and Group A/B/C Scenario Switcher (`/settings`).
 - **Role-Based Access Control (RBAC):** Strict server-side policies segregating Administrator, Logistics Operator, and Customer data access.
-- **RESTful API with Sanctum:** Full JSON API specification with token authentication, validation, pagination, and error isolation.
+- **RESTful API with Sanctum:** Full JSON API specification with token/session authentication, live fleet positions, GPS IoT telemetry pings, validation, pagination, and error isolation.
 
 ---
 
@@ -182,10 +183,14 @@ erDiagram
 | `users` | `id` | - | `email` (UNIQUE), `role` (INDEX) |
 | `carriers` | `id` | - | `code` (UNIQUE) |
 | `locations` | `id` | - | `code` (UNIQUE), `(latitude, longitude)` |
-| `shipments` | `id` | `customer_id`, `carrier_id`, `origin_location_id`, `destination_location_id` | `shipment_number` (UNIQUE), `current_status` (INDEX), `delay_status` (INDEX) |
+| `shipments` | `id` | `customer_id`, `carrier_id`, `origin_location_id`, `destination_location_id` | `shipment_number` (UNIQUE), `scenario_group`, `current_status` (INDEX), `delay_status` (INDEX) |
 | `shipment_items` | `id` | `shipment_id` (CASCADE) | `hs_code` |
 | `tracking_events` | `id` | `shipment_id` (CASCADE), `location_id`, `created_by_user_id` | `event_time` (INDEX), chronological validation |
 | `shipment_exceptions`| `id` | `shipment_id` (CASCADE), `logged_by_user_id`, `resolved_by_user_id` | `status` (INDEX), `exception_type` (INDEX) |
+| `invoices` | `id` | `shipment_id` (CASCADE), `customer_id` | `invoice_number` (UNIQUE), billing & payment status |
+| `gps_telemetry_logs` | `id` | `shipment_id` (CASCADE) | `device_id`, live IoT coordinates |
+| `integration_logs` | `id` | `shipment_id` (CASCADE) | `event_code`, EDI customs/port events |
+| `system_settings` | `id` | - | `key` (UNIQUE), Group A/B/C configuration |
 | `notifications` | `id` | `user_id` (CASCADE), `shipment_id` | `is_read` (INDEX) |
 | `audit_logs` | `id` | `user_id` | `entity_type` (INDEX), `created_at` (INDEX) |
 
@@ -235,14 +240,14 @@ The system supports unique group parameters through `config/cargotrace.php` or `
 
 ## 6. Demo Accounts (1-Click Login in Web UI)
 
-For quick demonstration during examiner interviews, direct 1-click login buttons are provided on the login page:
+For quick demonstration during examiner interviews, direct 1-click login buttons (and a top-bar role switcher) are provided in the web UI. The seeder (`CargoTraceSeeder`) also populates **10 enterprise customer accounts** (including Acme Global Trading Ltd, Pacific Electronics Corp, PT Nusantara Agro Ekspor, PT Samudra Logistik Mandiri, CV Maritim Jaya Abadi, PT Indo Farma Global, Nippon Precision Motors, PT Tekstil Prima Sentosa, EuroChem Industrial GmbH, and PT Sinar Pangan Sejahtera) for shipment booking and customer management:
 
 | Role | Demo Email | Password | Access Scope |
 |---|---|---|---|
-| **Administrator** | `admin@cargotrace.com` | `password123` | Complete system control, master data, audit trail |
-| **Logistics Operator** | `operator@cargotrace.com` | `password123` | Operations tower, tracking events, exceptions |
-| **Customer (Acme)** | `customer@acme.com` | `password123` | Client portal, own shipments (SE Asia $\rightarrow$ Europe & Australia) |
-| **Customer (Pacific)**| `customer@pacific.com` | `password123` | Client portal, electronics shipments (Asia $\rightarrow$ North America) |
+| **Administrator** | `admin@cargotrace.com` | `password123` | Complete system control, master data, users/customers, audit trail |
+| **Logistics Operator** | `operator@cargotrace.com` | `password123` | Operations tower, live fleet map, tracking events, exceptions, customers |
+| **Customer (Acme)** | `customer@acme.com` | `password123` | Client portal, own shipments (SE Asia $\rightarrow$ Europe & Australia), billing |
+| **Customer (Pacific)**| `customer@pacific.com` | `password123` | Client portal, electronics shipments (Asia $\rightarrow$ North America), billing |
 
 ---
 
@@ -360,9 +365,15 @@ A complete Postman collection is included in the project root: `CargoTrace.postm
 - `POST /api/logout` — Revoke token (Sanctum)
 - `GET  /api/user` — Authenticated user details
 
-#### 2. Operations & Telemetry
-- `GET /api/dashboard/stats` — Live metrics, status/carrier distributions
-- `GET /api/weather?latitude={lat}&longitude={lng}` — External weather condition telemetry
+#### 2. Operations, Fleet Map & Telemetry
+- `GET  /api/dashboard/stats` — Live metrics, status/carrier distributions
+- `GET  /api/fleet/live-positions` — Real-time fleet coordinates for `/peta-transportasi`
+- `POST /api/scenario/switch` — Switch active Group A/B/C scenario
+- `POST /api/telemetry/ping` — Record simulated GPS IoT ping
+- `GET  /api/shipments/{id}/telemetry` — Shipment GPS telemetry logs
+- `GET  /api/shipments/{id}/ai-prediction` — AI ETA risk prediction
+- `GET  /api/weather?latitude={lat}&longitude={lng}` — External weather condition telemetry
+- `GET  /api/geocode` — Location geocoding helper
 
 #### 3. Shipments
 - `GET    /api/shipments` — Paginated shipments list with filters (`status`, `carrier_id`, `delay_status`, `search`)
@@ -371,12 +382,15 @@ A complete Postman collection is included in the project root: `CargoTrace.postm
 - `PUT    /api/shipments/{id}` — Update shipment specs
 - `DELETE /api/shipments/{id}` — Soft delete shipment (Admin)
 
-#### 4. Tracking & Exceptions
+#### 4. Tracking, Exceptions, Billing & System
 - `GET   /api/shipments/{id}/tracking` — Chronological timeline of tracking events
 - `POST  /api/shipments/{id}/tracking` — Append waypoint and advance status
 - `GET   /api/shipments/{id}/exceptions` — List exceptions for shipment
 - `POST  /api/shipments/{id}/exceptions` — Log new exception (`CUSTOMS_HOLD`, etc.)
 - `PATCH /api/exceptions/{id}` — Resolve exception with resolution notes
+- `GET/POST /api/invoices` & `POST /api/invoices/{id}/pay` — Freight billing & payment simulation
+- `POST  /api/integrations/simulate` — Port/customs EDI simulation
+- `GET   /api/system/health` — Microservice health mesh status
 
 ---
 
@@ -406,9 +420,9 @@ A complete Postman collection is included in the project root: `CargoTrace.postm
 
 ## 11. Known Limitations & Future Work
 
-- **Physical GPS Telemetry:** Current waypoints are recorded via operator stations and REST API; future iterations could integrate direct AIS marine transponder streams.
-- **Real-Time WebSockets:** Real-time push updates can be enabled via Laravel Reverb / Pusher for live map coordinate streaming without page refreshes.
-- **Multilingual Support:** Localization files can be expanded to support Bahasa Indonesia alongside English.
+- **Physical GPS Telemetry:** Current waypoints and IoT telemetry pings are recorded via operator stations, the fleet map simulator, and REST APIs; future iterations can connect directly to live AIS marine transponder streams.
+- **Real-Time WebSockets:** Live fleet coordinates currently sync via polling (`/api/fleet/live-positions`) and simulation; real-time push updates can be enabled via Laravel Reverb / Pusher.
+- **Bilingual UI Toggle:** The web interface is currently localized in Bahasa Indonesia; adding a dynamic EN/ID switcher via Laravel lang files would allow runtime language switching.
 
 ---
 
@@ -416,11 +430,11 @@ A complete Postman collection is included in the project root: `CargoTrace.postm
 
 - **Laravel Framework** ([laravel.com](https://laravel.com)) — Backend MVC architecture
 - **Laravel Sanctum** — SPA and API token authentication
-- **Leaflet.js** ([leafletjs.com](https://leafletjs.com)) — Mobile-friendly interactive maps
-- **OpenStreetMap** ([openstreetmap.org](https://www.openstreetmap.org)) — Map tiles and geographic data
+- **Leaflet.js** ([leafletjs.com](https://leafletjs.com)) — Interactive fleet & route maps
+- **OpenStreetMap, CARTO & Esri World Imagery** — Switchable map tile layers (Standard, Light, Satellite)
 - **Chart.js** ([chartjs.org](https://www.chartjs.org)) — HTML5 canvas charting
 - **Open-Meteo API** ([open-meteo.com](https://open-meteo.com)) — Free open-source weather forecast API
-- **Tailwind CSS** ([tailwindcss.com](https://tailwindcss.com)) — Utility-first styling
+- **Tailwind CSS** ([tailwindcss.com](https://tailwindcss.com)) — Utility-first styling (Red & Cream theme)
 
 ---
 
@@ -431,20 +445,24 @@ A complete Postman collection is included in the project root: `CargoTrace.postm
 
 # 🇮🇩 Panduan Belajar & Dokumentasi Bahasa Indonesia
 
-Bagian ini disediakan khusus untuk membantu mahasiswa memahami arsitektur, aturan bisnis, dan alur kode sistem CargoTrace untuk persiapan **UAS Code Ownership Interview**.
+Bagian ini disediakan khusus untuk membantu memahami arsitektur, fitur terbaru, aturan bisnis, dan alur kode sistem CargoTrace (tema **Merah & Krem**).
 
-## 1. Konsep & Arsitektur Sistem
+## 1. Konsep, Fitur Terbaru & Arsitektur Sistem
 
 CargoTrace memisahkan kode menjadi beberapa lapisan (*Layered Architecture*):
 1. **Routing & Middleware (`routes/web.php`, `routes/api.php`):** Mengarahkan permintaan browser/API dan memfilter hak akses menggunakan middleware `role` dan `auth`.
-2. **Controller (`app/Http/Controllers/`):** Bertanggung jawab hanya menerima input HTTP dari pengguna dan mengembalikan view atau JSON.
-3. **Service Layer (`app/Services/`):** Pusat aturan bisnis (otak aplikasi):
+2. **Controller (`app/Http/Controllers/`):** Bertanggung jawab menerima input HTTP dan mengembalikan view atau JSON (termasuk `MapController`, `UserController`, `InvoiceController`, `IntegrationController`, `MicroserviceController`, `SettingController`, dan `Api\FleetMapController`).
+3. **Service Layer (`app/Services/`):** Pusat aturan bisnis aplikasi:
    - `ShipmentService`: Mengatur pembuatan pengiriman dan memvalidasi transisi status (tidak boleh melompat atau kembali ke status awal).
-   - `TrackingService`: Mengelola penambahan titik lokasi perjalanan secara kronologis (tidak boleh menimpa riwayat masa lalu).
-   - `EtaService`: Menghitung jam keterlambatan antara jadwal rencana vs perkiraan tiba revisi, serta menetapkan level delay (`LOW`, `MEDIUM`, `HIGH`).
-   - `ExceptionService`: Menangani kendala kargo seperti pemeriksaan bea cukai, cuaca buruk, atau kerusakan, serta mencatat waktu solusinya.
-   - `ExternalApiService`: Memanggil API cuaca live dari satelit Open-Meteo dengan mekanisme perlindungan (*fallback*) jika internet offline.
-4. **Model Eloquent (`app/Models/`):** Menghubungkan tabel database dan mendefinisikan relasi seperti `hasMany`, `belongsTo`.
+   - `TrackingService`: Mengelola penambahan titik lokasi perjalanan secara kronologis.
+   - `EtaService` & `AiEtaPredictionService`: Menghitung jam keterlambatan, severity (`LOW`, `MEDIUM`, `HIGH`), serta prediksi risiko ETA.
+   - `ExceptionService`: Menangani kendala kargo (`CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, dll.) dan resolusinya.
+   - `BillingService`, `GpsTelemetryService`, `ExternalIntegrationService`, `GroupScenarioService`, `MicroserviceHealthService`: Modul tagihan invoice, ping GPS IoT, simulasi EDI bea cukai, konfigurasi Group A/B/C, dan status kesehatan layanan.
+   - `ExternalApiService`: Memanggil API cuaca live Open-Meteo dengan mekanisme *fallback* jika offline.
+4. **Antarmuka Utama & Peta Armada (`/peta-transportasi`):**
+   - **Tampilan Login & Navbar Merah-Krem:** Latar gambar pelabuhan kargo ([cargo-bg.jpg](public/images/cargo-bg.jpg)) serta navbar responsif berukuran jelas.
+   - **Peta Armada Interaktif:** Saat pertama kali dibuka menampilkan seluruh peta dunia tanpa auto-zoom, baru zoom saat armada dipilih; mendukung ganti layer (`Peta`, `Terang`, `Satelit`), kontrol D-pad + slider zoom terpadu, shortcut keyboard (`+`/`-`, `R`, `[`/`]`, `F`, `Esc`), mode layar penuh dengan drawer armada, rute lintas Pasifik, serta simulasi GPS real-time.
+   - **Data Pelanggan (10 Klien):** `CargoTraceSeeder` menyediakan 10 akun pelanggan (`role = customer`) yang langsung tersedia di dropdown pemesanan kargo (`/shipments/create`) dan halaman kelola pengguna (`/users`).
 
 ---
 
