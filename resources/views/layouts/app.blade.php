@@ -67,11 +67,11 @@
 
     <!-- Navigasi Atas (Red & Cream Theme) -->
     <header class="bg-[#881337] border-b border-[#9F1239] text-[#FDFBF7] sticky top-0 z-50 shadow-lg">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 min-h-[68px] py-2">
                 <!-- Logo & Brand -->
-                <div class="flex items-center space-x-3">
-                    <a href="{{ route('dashboard') }}" class="flex items-center space-x-2.5 flex-shrink-0">
+                <div class="flex items-center min-w-0">
+                    <a href="{{ route('dashboard') }}" class="flex items-center space-x-2.5 flex-shrink-0 whitespace-nowrap">
                         <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#BE123C] to-[#E11D48] border border-[#FECDD3]/30 flex items-center justify-center shadow-lg shadow-rose-950/40">
                             <svg class="w-6 h-6 text-[#FDFBF7]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
@@ -84,35 +84,35 @@
                     </a>
 
                     <!-- Menu Navigasi Utama -->
-                    <nav class="hidden lg:flex items-center space-x-1 pl-4">
-                        <a href="{{ route('dashboard') }}" class="px-2.5 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap {{ request()->routeIs('dashboard') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
+                    <nav class="hidden lg:flex items-center space-x-1 xl:space-x-1.5 pl-4 xl:pl-6">
+                        <a href="{{ route('dashboard') }}" class="px-3 py-2 rounded-xl text-[13px] xl:text-sm font-bold transition whitespace-nowrap {{ request()->routeIs('dashboard') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
                             Dasbor
                         </a>
-                        <a href="{{ route('map.fleet') }}" class="px-2.5 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 whitespace-nowrap {{ request()->routeIs('map.fleet') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner ring-1 ring-amber-300/40' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        <a href="{{ route('map.fleet') }}" class="px-3 py-2 rounded-xl text-[13px] xl:text-sm font-bold transition flex items-center space-x-2 whitespace-nowrap {{ request()->routeIs('map.fleet') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner ring-1 ring-amber-300/40' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
                             <span>Peta & GPS</span>
-                            <span class="text-[9px] font-black uppercase px-1 py-0.2 rounded bg-amber-400 text-amber-950">Live</span>
+                            <span class="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-400 text-amber-950">Live</span>
                         </a>
-                        <a href="{{ route('shipments.index') }}" class="px-2.5 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap {{ request()->routeIs('shipments.*') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
+                        <a href="{{ route('shipments.index') }}" class="px-3 py-2 rounded-xl text-[13px] xl:text-sm font-bold transition whitespace-nowrap {{ request()->routeIs('shipments.*') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
                             Pengiriman
                         </a>
 
                         @if(auth()->user()->isAdmin() || auth()->user()->isOperator())
-                            <a href="{{ route('users.index') }}" class="px-2.5 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap {{ request()->routeIs('users.*') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
+                            <a href="{{ route('users.index') }}" class="px-3 py-2 rounded-xl text-[13px] xl:text-sm font-bold transition whitespace-nowrap {{ request()->routeIs('users.*') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
                                 Pelanggan & User
                             </a>
                         @endif
 
-                        <a href="{{ route('invoices.index') }}" class="px-2.5 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap {{ request()->routeIs('invoices.*') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
+                        <a href="{{ route('invoices.index') }}" class="px-3 py-2 rounded-xl text-[13px] xl:text-sm font-bold transition whitespace-nowrap {{ request()->routeIs('invoices.*') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
                             Billing & Bayar
                         </a>
 
                         @if(auth()->user()->isAdmin() || auth()->user()->isOperator())
                             <!-- Dropdown Master & Sandbox Modul Lanjutan -->
                             <div class="relative group">
-                                <button type="button" class="px-2.5 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-1 whitespace-nowrap {{ request()->routeIs('carriers.*', 'locations.*', 'audit_logs.*', 'integrations.*', 'microservices.*', 'settings.*') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
+                                <button type="button" class="px-3 py-2 rounded-xl text-[13px] xl:text-sm font-bold transition flex items-center space-x-1 whitespace-nowrap {{ request()->routeIs('carriers.*', 'locations.*', 'audit_logs.*', 'integrations.*', 'microservices.*', 'settings.*') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
                                     <span>Master & Sistem</span>
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                                 </button>
                                 <div class="absolute left-0 mt-0.5 w-64 bg-[#4C0519] border border-[#9F1239] rounded-xl shadow-2xl py-2 hidden group-hover:block z-50">
                                     @if(auth()->user()->isAdmin())
@@ -133,20 +133,20 @@
                 </div>
 
                 <!-- Bagian Kanan: Pengalih Peran Demo, Notifikasi, Profil User -->
-                <div class="flex items-center space-x-2.5">
+                <div class="flex items-center space-x-2 xl:space-x-3 flex-shrink-0">
                     <!-- Akses Cepat Peta (Layar Kecil/Tablet) -->
                     <a href="{{ route('map.fleet') }}" title="Buka Peta & GPS Live"
-                        class="lg:hidden inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition {{ request()->routeIs('map.fleet') ? 'bg-[#4C0519] text-[#FDFBF7] ring-1 ring-amber-300/50' : 'bg-[#9F1239] text-[#FDFBF7] hover:bg-[#BE123C]' }}">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        class="lg:hidden inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-sm font-bold whitespace-nowrap transition {{ request()->routeIs('map.fleet') ? 'bg-[#4C0519] text-[#FDFBF7] ring-1 ring-amber-300/50' : 'bg-[#9F1239] text-[#FDFBF7] hover:bg-[#BE123C]' }}">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
                         <span>Peta</span>
                     </a>
 
                     <!-- Pengalih Akun Demo Cepat -->
-                    <div class="relative group hidden sm:block">
-                        <button type="button" class="flex items-center space-x-1.5 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-[#4C0519] text-[#FDFBF7] border border-[#FECDD3]/30 hover:bg-[#9F1239] transition shadow-sm">
-                            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <div class="relative group hidden sm:block flex-shrink-0">
+                        <button type="button" title="{{ auth()->user()->name }}" class="flex items-center space-x-1.5 px-3 py-2 text-xs xl:text-sm font-bold rounded-xl bg-[#4C0519] text-[#FDFBF7] border border-[#FECDD3]/30 hover:bg-[#9F1239] transition shadow-sm whitespace-nowrap">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse flex-shrink-0"></span>
                             <span>Peran: <strong class="text-amber-200">{{ strtoupper(auth()->user()->role) }}</strong></span>
-                            <svg class="w-3.5 h-3.5 text-[#FECDD3]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                            <svg class="w-4 h-4 text-[#FECDD3] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                         </button>
                         <div class="absolute right-0 mt-1 w-60 bg-[#4C0519] border border-[#9F1239] rounded-xl shadow-2xl py-2 hidden group-hover:block z-50">
                             <div class="px-3 py-1.5 text-[11px] font-bold text-[#EBDCC9] uppercase tracking-wider border-b border-[#9F1239]/60">Ganti Peran Demo (1-Klik)</div>
@@ -169,7 +169,7 @@
                     @php
                         $unreadCount = auth()->user()->unreadNotifications()->count();
                     @endphp
-                    <a href="{{ route('notifications.index') }}" title="Pusat Notifikasi" class="relative p-2 rounded-lg text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239] transition">
+                    <a href="{{ route('notifications.index') }}" title="Pusat Notifikasi" class="relative p-2 rounded-lg text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239] transition flex-shrink-0">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                         </svg>
@@ -181,9 +181,9 @@
                     </a>
 
                     <!-- Info User & Logout -->
-                    <div class="flex items-center space-x-2 pl-2 border-l border-[#9F1239]">
-                        <div class="text-right hidden md:block">
-                            <div class="text-xs font-bold text-[#FDFBF7] leading-tight">{{ auth()->user()->name }}</div>
+                    <div class="flex items-center space-x-2 pl-2 border-l border-[#9F1239] flex-shrink-0">
+                        <div class="text-right hidden xl:block whitespace-nowrap">
+                            <div class="text-xs font-bold text-[#FDFBF7] leading-tight max-w-[140px] truncate">{{ auth()->user()->name }}</div>
                             <div class="text-[10px] font-semibold text-[#EBDCC9] capitalize">
                                 {{ auth()->user()->role === 'operator' ? 'Operator Logistik' : (auth()->user()->role === 'admin' ? 'Administrator' : 'Pelanggan') }}
                             </div>

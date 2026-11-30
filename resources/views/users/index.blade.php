@@ -78,7 +78,8 @@
                             <td class="py-3 px-4 font-bold text-[#5F462D]">{{ $u->shipments_count }} Kargo</td>
                             <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                                 <button type="button"
-                                    onclick='openEditUserModal(@json(["id" => $u->id, "name" => $u->name, "email" => $u->email, "role" => $u->role, "company_name" => $u->company_name, "phone" => $u->phone]))'
+                                    data-user="{{ json_encode(['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role' => $u->role, 'company_name' => $u->company_name, 'phone' => $u->phone]) }}"
+                                    onclick="openEditUserModal(JSON.parse(this.dataset.user))"
                                     class="px-2.5 py-1 bg-[#F4ECE1] hover:bg-[#EBDCC9] text-[#881337] border border-[#DEC5A8] rounded-lg font-bold transition">
                                     Edit
                                 </button>
