@@ -17,18 +17,6 @@
                 <span>Peta Transportasi Live</span>
                 <span class="text-[10px] bg-[#4C0519]/70 px-1.5 py-0.5 rounded text-amber-300 font-extrabold group-hover:scale-105 transition">GPS</span>
             </a>
-
-            <!-- Banner Parameter Skenario Kelompok UAS -->
-            <div class="flex items-center space-x-2 bg-white border border-[#DEC5A8] rounded-xl px-3.5 py-2 shadow-sm">
-                <span class="w-2.5 h-2.5 rounded-full bg-[#BE123C]"></span>
-                <div class="text-xs">
-                    <span class="text-slate-500 font-medium">Skenario UAS:</span>
-                    <span class="font-bold text-[#881337]">Kelompok {{ $scenarioConfig['active_scenario'] }}</span>
-                    <span class="text-slate-300">|</span>
-                    <span class="text-slate-500">Delay Max:</span>
-                    <span class="font-bold text-[#BE123C]">{{ $scenarioConfig['delay_threshold'] }} Jam</span>
-                </div>
-            </div>
         </div>
     </div>
 
