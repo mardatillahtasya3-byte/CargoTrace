@@ -1,22 +1,16 @@
 FROM php:8.4-apache
 
 # Install system dependencies and PHP extensions required by Laravel & CargoTrace
+# (curl, mbstring, xml, pdo_sqlite, openssl are already built into php:8.4-apache)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     unzip \
     curl \
     libzip-dev \
-    libonig-dev \
-    libxml2-dev \
-    libsqlite3-dev \
     libicu-dev \
     && docker-php-ext-install -j"$(nproc)" \
         pdo_mysql \
-        pdo_sqlite \
-        mbstring \
-        xml \
         bcmath \
-        curl \
         zip \
         intl \
         pcntl \
