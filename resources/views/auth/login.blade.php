@@ -72,31 +72,6 @@
             <p class="text-xs text-[#EBDCC9] mt-1 uppercase tracking-widest font-semibold drop-shadow">Platform Pelacakan & Visibilitas Kargo Global</p>
         </div>
 
-        <!-- Tombol Cepat Demo 1-Klik untuk Evaluasi UAS -->
-        <div class="bg-[#4C0519]/85 border border-[#BE123C]/60 rounded-2xl p-4 mb-5 shadow-2xl backdrop-blur-md">
-            <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-bold text-[#FDFBF7] uppercase tracking-wider flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
-                    Masuk Cepat Demo UAS (1-Klik)
-                </span>
-                <span class="text-[10px] text-[#EBDCC9] font-medium">Pilih Peran</span>
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-                <a href="{{ route('login.demo', 'admin') }}" class="px-2 py-2.5 bg-[#881337]/90 hover:bg-[#BE123C] border border-[#FECDD3]/30 rounded-xl text-center transition group shadow-sm">
-                    <div class="text-[11px] font-bold text-[#FDFBF7] group-hover:text-white">Admin</div>
-                    <div class="text-[9px] text-[#FECDD3]">Kendali Penuh</div>
-                </a>
-                <a href="{{ route('login.demo', 'operator') }}" class="px-2 py-2.5 bg-[#5F462D]/70 hover:bg-[#8A6846] border border-[#DEC5A8]/40 rounded-xl text-center transition group shadow-sm">
-                    <div class="text-[11px] font-bold text-[#FDFBF7] group-hover:text-white">Operator</div>
-                    <div class="text-[9px] text-[#EBDCC9]">Operasional</div>
-                </a>
-                <a href="{{ route('login.demo', 'customer') }}" class="px-2 py-2.5 bg-[#FAF6F0]/20 hover:bg-[#FAF6F0]/30 border border-[#EBDCC9]/40 rounded-xl text-center transition group shadow-sm">
-                    <div class="text-[11px] font-bold text-[#FDFBF7] group-hover:text-white">Pelanggan</div>
-                    <div class="text-[9px] text-[#EBDCC9]">Lihat Kargo</div>
-                </a>
-            </div>
-        </div>
-
         <!-- Kartu Formulir Login Standar (Cream Glassmorphism) -->
         <div class="bg-[#FDFBF7]/95 backdrop-blur-md rounded-2xl shadow-2xl p-7 sm:p-8 border border-[#EBDCC9]">
             @if(session('success'))
