@@ -98,8 +98,14 @@
                         </a>
 
                         @if(auth()->user()->isAdmin() || auth()->user()->isOperator())
+                            <a href="{{ route('customers.index') }}" class="px-3 py-2 rounded-xl text-[13px] xl:text-sm font-bold transition whitespace-nowrap {{ request()->routeIs('customers.*') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
+                                Pelanggan
+                            </a>
+                        @endif
+
+                        @if(auth()->user()->isAdmin())
                             <a href="{{ route('users.index') }}" class="px-3 py-2 rounded-xl text-[13px] xl:text-sm font-bold transition whitespace-nowrap {{ request()->routeIs('users.*') ? 'bg-[#4C0519] text-[#FDFBF7] shadow-inner' : 'text-[#EBDCC9] hover:text-[#FDFBF7] hover:bg-[#9F1239]/60' }}">
-                                Pelanggan & User
+                                User
                             </a>
                         @endif
 
@@ -211,7 +217,10 @@
                 <a href="{{ route('map.fleet') }}" class="block px-3 py-2 rounded-lg hover:bg-[#9F1239]">Peta & GPS Live</a>
                 <a href="{{ route('shipments.index') }}" class="block px-3 py-2 rounded-lg hover:bg-[#9F1239]">Pengiriman (Shipments)</a>
                 @if(auth()->user()->isAdmin() || auth()->user()->isOperator())
-                    <a href="{{ route('users.index') }}" class="block px-3 py-2 rounded-lg hover:bg-[#9F1239]">Pelanggan & User</a>
+                    <a href="{{ route('customers.index') }}" class="block px-3 py-2 rounded-lg hover:bg-[#9F1239]">Pelanggan</a>
+                @endif
+                @if(auth()->user()->isAdmin())
+                    <a href="{{ route('users.index') }}" class="block px-3 py-2 rounded-lg hover:bg-[#9F1239]">User</a>
                 @endif
                 <a href="{{ route('invoices.index') }}" class="block px-3 py-2 rounded-lg hover:bg-[#9F1239]">Billing & Bayar</a>
                 @if(auth()->user()->isAdmin() || auth()->user()->isOperator())

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CarrierController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExceptionController;
 use App\Http\Controllers\IntegrationController;
@@ -72,12 +73,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/invoices', [InvoiceController::class, 'store'])->name('invoices.store');
     Route::post('/invoices/{invoice}/pay', [InvoiceController::class, 'pay'])->name('invoices.pay');
 
-    // Customers & Users CRUD (Admin manages all roles; Operator manages Customers)
+    // Customers CRUD (Admin & Operator) + Integrations/Microservices
     Route::middleware('role:admin,operator')->group(function () {
-        Route::get('/users', [UserController::class, 'index'])->name('users.index');
-        Route::post('/users', [UserController::class, 'store'])->name('users.store');
-        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
-        Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+        Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
+        Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
+        Route::put('/customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+        Route::delete('/customers/{customer}', [CustomerController::class, 'destroy'])->name('customers.destroy');
 
         // Simulated Port/Customs/Carrier EDI Integrations & Microservices/AI Hub
         Route::get('/integrations', [IntegrationController::class, 'index'])->name('integrations.index');
@@ -87,6 +88,11 @@ Route::middleware('auth')->group(function () {
 
     // Administrator Only Area
     Route::middleware('role:admin')->group(function () {
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
+        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+
         Route::get('/carriers', [CarrierController::class, 'index'])->name('carriers.index');
         Route::post('/carriers', [CarrierController::class, 'store'])->name('carriers.store');
         Route::put('/carriers/{carrier}', [CarrierController::class, 'update'])->name('carriers.update');
