@@ -28,9 +28,13 @@ class ShipmentController extends Controller
             ->forUser($user)
             ->search($request->input('search'))
             ->filterStatus($request->input('status'))
-            ->filterCarrier($request->input('carrier_id'))
+            ->filterCarrier($request->integer('carrier_id') ?: null)
+            ->filterOrigin($request->integer('origin_location_id') ?: null)
+            ->filterDestination($request->integer('destination_location_id') ?: null)
+            ->filterScenarioGroup($request->input('scenario_group'))
             ->filterDelay($request->input('delay_status'))
-            ->latest('id');
+            ->filterDateRange($request->input('date_from'), $request->input('date_to'))
+            ->applySort($request->input('sort_by'), $request->input('sort_dir', 'desc'));
 
         $perPage = (int) $request->input('per_page', 15);
         $shipments = $query->paginate($perPage);
@@ -53,6 +57,7 @@ class ShipmentController extends Controller
             'origin_location_id' => ['required', 'exists:locations,id'],
             'destination_location_id' => ['required', 'exists:locations,id', 'different:origin_location_id'],
             'cargo_type' => ['nullable', 'string'],
+            'scenario_group' => ['nullable', 'in:A,B,C'],
             'total_weight_kg' => ['required', 'numeric', 'min:0.01'],
             'total_volume_cbm' => ['nullable', 'numeric', 'min:0'],
             'expected_departure' => ['required', 'date'],

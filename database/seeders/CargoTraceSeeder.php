@@ -4,11 +4,15 @@ namespace Database\Seeders;
 
 use App\Models\AuditLog;
 use App\Models\Carrier;
+use App\Models\GpsTelemetryLog;
+use App\Models\IntegrationLog;
+use App\Models\Invoice;
 use App\Models\Location;
 use App\Models\Notification;
 use App\Models\Shipment;
 use App\Models\ShipmentException;
 use App\Models\ShipmentItem;
+use App\Models\SystemSetting;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use Carbon\Carbon;
@@ -51,6 +55,27 @@ class CargoTraceSeeder extends Seeder
             'company_name' => 'Pacific Electronics Corp',
             'password' => Hash::make('password123'),
         ]);
+
+        $additionalCustomers = [
+            ['email' => 'andi.kusuma@nusantara-agro.co.id', 'name' => 'Andi Kusuma', 'phone' => '+62 811 2345 601', 'company_name' => 'PT Nusantara Agro Ekspor'],
+            ['email' => 'rina.hartono@samudralogistik.id', 'name' => 'Rina Hartono', 'phone' => '+62 812 3456 702', 'company_name' => 'PT Samudra Logistik Mandiri'],
+            ['email' => 'hendra@maritimjaya.co.id', 'name' => 'Hendra Saputra', 'phone' => '+62 813 4567 803', 'company_name' => 'CV Maritim Jaya Abadi'],
+            ['email' => 'dewi.lestari@indofarma-global.com', 'name' => 'Dewi Lestari', 'phone' => '+62 815 5678 904', 'company_name' => 'PT Indo Farma Global'],
+            ['email' => 'kenji.t@nipponprecision.jp', 'name' => 'Kenji Takahashi', 'phone' => '+81 3 5555 0105', 'company_name' => 'Nippon Precision Motors'],
+            ['email' => 'siti.r@tekstilprima.co.id', 'name' => 'Siti Rahmawati', 'phone' => '+62 817 6789 006', 'company_name' => 'PT Tekstil Prima Sentosa'],
+            ['email' => 'm.weber@eurochem.de', 'name' => 'Marcus Weber', 'phone' => '+49 40 5550 107', 'company_name' => 'EuroChem Industrial GmbH'],
+            ['email' => 'fajar@sinarpangan.co.id', 'name' => 'Fajar Nugroho', 'phone' => '+62 818 7890 108', 'company_name' => 'PT Sinar Pangan Sejahtera'],
+        ];
+
+        foreach ($additionalCustomers as $cust) {
+            User::firstOrCreate(['email' => $cust['email']], [
+                'name' => $cust['name'],
+                'role' => 'customer',
+                'phone' => $cust['phone'],
+                'company_name' => $cust['company_name'],
+                'password' => Hash::make('password123'),
+            ]);
+        }
 
         // 2. Carriers
         $maersk = Carrier::firstOrCreate(['code' => 'MSK'], [
@@ -171,6 +196,38 @@ class CargoTraceSeeder extends Seeder
             'timezone' => 'Australia/Sydney',
         ]);
 
+        $locTokyo = Location::firstOrCreate(['code' => 'JP-TYO-PORT'], [
+            'name' => 'Port of Tokyo (Ohi Terminal)',
+            'type' => 'PORT',
+            'city' => 'Tokyo',
+            'country' => 'Japan',
+            'country_code' => 'JP',
+            'latitude' => 35.6192,
+            'longitude' => 139.7797,
+            'timezone' => 'Asia/Tokyo',
+        ]);
+
+        $locMelbourne = Location::firstOrCreate(['code' => 'AU-MEL-PORT'], [
+            'name' => 'Port of Melbourne',
+            'type' => 'PORT',
+            'city' => 'Melbourne',
+            'country' => 'Australia',
+            'country_code' => 'AU',
+            'latitude' => -37.8396,
+            'longitude' => 144.9136,
+            'timezone' => 'Australia/Melbourne',
+        ]);
+
+        // System Settings Defaults
+        SystemSetting::firstOrCreate(['key' => 'active_group_scenario'], [
+            'value' => config('cargotrace.default_group_scenario', 'A'),
+            'description' => 'Active UAS Group Scenario (A, B, or C)',
+        ]);
+        SystemSetting::firstOrCreate(['key' => 'delay_threshold_hours'], [
+            'value' => (string) config('cargotrace.delay_threshold_hours.active', 12),
+            'description' => 'Active delay threshold in hours',
+        ]);
+
         // 4. Shipments Demonstration Data
 
         // Shipment 1: Group A Scenario (SE Asia -> Europe, Customs Hold, Delay 14h > 12h threshold)
@@ -180,6 +237,7 @@ class CargoTraceSeeder extends Seeder
             'origin_location_id' => $locJakarta->id,
             'destination_location_id' => $locRotterdam->id,
             'cargo_type' => 'GENERAL',
+            'scenario_group' => 'A',
             'total_weight_kg' => 24500.00,
             'total_volume_cbm' => 68.50,
             'expected_departure' => Carbon::now()->subDays(6),
@@ -265,6 +323,7 @@ class CargoTraceSeeder extends Seeder
             'origin_location_id' => $locSingapore->id,
             'destination_location_id' => $locLosAngeles->id,
             'cargo_type' => 'ELECTRONICS',
+            'scenario_group' => 'B',
             'total_weight_kg' => 18200.00,
             'total_volume_cbm' => 54.00,
             'expected_departure' => Carbon::now()->subDays(8),
@@ -314,6 +373,7 @@ class CargoTraceSeeder extends Seeder
             'origin_location_id' => $locSurabaya->id,
             'destination_location_id' => $locSydney->id,
             'cargo_type' => 'PERISHABLE',
+            'scenario_group' => 'C',
             'total_weight_kg' => 12000.00,
             'total_volume_cbm' => 32.00,
             'expected_departure' => Carbon::now()->subDays(4),
@@ -377,6 +437,7 @@ class CargoTraceSeeder extends Seeder
             'origin_location_id' => $locJakarta->id,
             'destination_location_id' => $locSingapore->id,
             'cargo_type' => 'PHARMA',
+            'scenario_group' => 'A',
             'total_weight_kg' => 850.00,
             'total_volume_cbm' => 4.20,
             'expected_departure' => Carbon::now()->subDays(3),
@@ -403,13 +464,14 @@ class CargoTraceSeeder extends Seeder
             'created_by_user_id' => $operator->id,
         ]);
 
-        // Shipment 5: Booked (Upcoming)
-        Shipment::firstOrCreate(['shipment_number' => 'CT-2026-00105'], [
+        // Shipment 5: Booked (Upcoming Group A)
+        $s5 = Shipment::firstOrCreate(['shipment_number' => 'CT-2026-00105'], [
             'customer_id' => $customer2->id,
             'carrier_id' => $fedex->id,
             'origin_location_id' => $locSingapore->id,
             'destination_location_id' => $locHamburg->id,
             'cargo_type' => 'ELECTRONICS',
+            'scenario_group' => 'A',
             'total_weight_kg' => 3400.00,
             'total_volume_cbm' => 11.50,
             'expected_departure' => Carbon::now()->addDays(1),
@@ -420,6 +482,186 @@ class CargoTraceSeeder extends Seeder
             'delay_duration_hours' => 0.00,
             'delay_severity' => 'NONE',
             'special_instructions' => 'Lithium ion packaging compliant UN3481.',
+        ]);
+
+        // Shipment 6: Group B On-Time Delivered (Asia -> North America)
+        $s6 = Shipment::firstOrCreate(['shipment_number' => 'CT-2026-00106'], [
+            'customer_id' => $customer2->id,
+            'carrier_id' => $fedex->id,
+            'origin_location_id' => $locTokyo->id,
+            'destination_location_id' => $locLosAngeles->id,
+            'cargo_type' => 'AUTOMOTIVE',
+            'scenario_group' => 'B',
+            'total_weight_kg' => 5600.00,
+            'total_volume_cbm' => 22.00,
+            'expected_departure' => Carbon::now()->subDays(5),
+            'expected_arrival' => Carbon::now()->subDays(2),
+            'estimated_arrival' => Carbon::now()->subDays(2),
+            'actual_departure' => Carbon::now()->subDays(5),
+            'actual_arrival' => Carbon::now()->subDays(2),
+            'current_status' => 'DELIVERED',
+            'delay_status' => 'ON_TIME',
+            'delay_duration_hours' => 0.00,
+            'delay_severity' => 'NONE',
+            'special_instructions' => 'Precision EV drivetrain modules. Group B on-time benchmark.',
+        ]);
+
+        TrackingEvent::firstOrCreate(['shipment_id' => $s6->id, 'event_type' => 'DELIVERED'], [
+            'status' => 'DELIVERED',
+            'location_id' => $locLosAngeles->id,
+            'location_name' => 'Los Angeles Air Cargo Hub',
+            'latitude' => 33.7432,
+            'longitude' => -118.2673,
+            'event_time' => Carbon::now()->subDays(2),
+            'description' => 'Cleared US CBP and delivered on schedule.',
+            'created_by_user_id' => $operator->id,
+        ]);
+
+        // Shipment 7: Group C Severe Delay > 24h (SE Asia -> Australia)
+        $s7 = Shipment::firstOrCreate(['shipment_number' => 'CT-2026-00107'], [
+            'customer_id' => $customer1->id,
+            'carrier_id' => $maersk->id,
+            'origin_location_id' => $locJakarta->id,
+            'destination_location_id' => $locMelbourne->id,
+            'cargo_type' => 'HAZMAT',
+            'scenario_group' => 'C',
+            'total_weight_kg' => 16400.00,
+            'total_volume_cbm' => 42.00,
+            'expected_departure' => Carbon::now()->subDays(6),
+            'expected_arrival' => Carbon::now()->addDays(4),
+            'estimated_arrival' => Carbon::now()->addDays(4)->addHours(28),
+            'actual_departure' => Carbon::now()->subDays(6)->addHours(4),
+            'current_status' => 'IN_TRANSIT',
+            'delay_status' => 'DELAYED',
+            'delay_duration_hours' => 28.00,
+            'delay_severity' => 'HIGH',
+            'delay_reason' => 'Estimated arrival delayed by 28 hours due to hazardous cargo manifest & port congestion.',
+            'special_instructions' => 'DG Class 3 compliant. Group C >24h delay & documentation case.',
+        ]);
+
+        TrackingEvent::firstOrCreate(['shipment_id' => $s7->id, 'event_type' => 'IN_TRANSIT'], [
+            'status' => 'IN_TRANSIT',
+            'location_id' => null,
+            'location_name' => 'Indian Ocean Approaches (WA)',
+            'latitude' => -22.5000,
+            'longitude' => 112.4000,
+            'event_time' => Carbon::now()->subHours(8),
+            'description' => 'Awaiting berth allocation window at Port of Melbourne.',
+            'created_by_user_id' => $operator->id,
+        ]);
+
+        ShipmentException::firstOrCreate(['shipment_id' => $s7->id, 'exception_type' => 'PORT_CONGESTION'], [
+            'severity' => 'HIGH',
+            'status' => 'OPEN',
+            'description' => 'Berth queue congestion + DG documentation re-validation requested.',
+            'detected_at' => Carbon::now()->subHours(10),
+            'logged_by_user_id' => $operator->id,
+        ]);
+
+        // Ensure pre-existing seeded shipments keep their Group tags
+        $s1->update(['scenario_group' => 'A']);
+        $s2->update(['scenario_group' => 'B']);
+        $s3->update(['scenario_group' => 'C']);
+        $s4->update(['scenario_group' => 'A']);
+        $s5->update(['scenario_group' => 'A']);
+
+        // Out-of-Scope Seed Data: Invoices, Integration EDI Logs, IoT GPS Telemetry
+        Invoice::firstOrCreate(['invoice_number' => 'INV-2026-00101'], [
+            'shipment_id' => $s1->id,
+            'customer_id' => $customer1->id,
+            'freight_charge' => 5348.00,
+            'customs_fee' => 641.76,
+            'insurance_fee' => 267.40,
+            'total_amount' => 6257.16,
+            'currency' => 'USD',
+            'status' => 'UNPAID',
+            'due_date' => Carbon::now()->addDays(10),
+            'notes' => 'Ocean freight + Rotterdam customs clearance fee.',
+        ]);
+
+        Invoice::firstOrCreate(['invoice_number' => 'INV-2026-00104'], [
+            'shipment_id' => $s4->id,
+            'customer_id' => $customer1->id,
+            'freight_charge' => 1120.00,
+            'customs_fee' => 134.40,
+            'insurance_fee' => 56.00,
+            'total_amount' => 1310.40,
+            'currency' => 'USD',
+            'status' => 'PAID',
+            'payment_method' => 'VIRTUAL_ACCOUNT',
+            'payment_reference' => 'PAY-9A84F21C',
+            'due_date' => Carbon::now()->subDays(1),
+            'paid_at' => Carbon::now()->subDays(2),
+            'notes' => 'Cold-chain air freight settlement.',
+        ]);
+
+        Invoice::firstOrCreate(['invoice_number' => 'INV-2026-00102'], [
+            'shipment_id' => $s2->id,
+            'customer_id' => $customer2->id,
+            'freight_charge' => 4060.00,
+            'customs_fee' => 487.20,
+            'insurance_fee' => 203.00,
+            'total_amount' => 4750.20,
+            'currency' => 'USD',
+            'status' => 'UNPAID',
+            'due_date' => Carbon::now()->addDays(7),
+            'notes' => 'Trans-Pacific semiconductor container billing.',
+        ]);
+
+        GpsTelemetryLog::firstOrCreate(['shipment_id' => $s1->id, 'device_id' => 'IOT-GPS-00101'], [
+            'latitude' => 1.2644,
+            'longitude' => 103.8400,
+            'speed_knots' => 18.4,
+            'heading_deg' => 295,
+            'temperature_c' => 22.8,
+            'humidity_pct' => 61.0,
+            'battery_pct' => 94,
+            'signal_strength' => 'STRONG',
+            'recorded_at' => Carbon::now()->subMinutes(15),
+        ]);
+
+        GpsTelemetryLog::firstOrCreate(['shipment_id' => $s2->id, 'device_id' => 'IOT-GPS-00102'], [
+            'latitude' => 21.5000,
+            'longitude' => -160.2000,
+            'speed_knots' => 14.2,
+            'heading_deg' => 68,
+            'temperature_c' => 19.5,
+            'humidity_pct' => 55.0,
+            'battery_pct' => 88,
+            'signal_strength' => 'SATELLITE_OK',
+            'recorded_at' => Carbon::now()->subMinutes(10),
+        ]);
+
+        GpsTelemetryLog::firstOrCreate(['shipment_id' => $s3->id, 'device_id' => 'IOT-GPS-00103'], [
+            'latitude' => -11.5000,
+            'longitude' => 126.2000,
+            'speed_knots' => 17.6,
+            'heading_deg' => 135,
+            'temperature_c' => 4.1,
+            'humidity_pct' => 72.0,
+            'battery_pct' => 91,
+            'signal_strength' => 'STRONG',
+            'recorded_at' => Carbon::now()->subMinutes(8),
+        ]);
+
+        IntegrationLog::firstOrCreate(['shipment_id' => $s1->id, 'event_code' => 'CUSTOMS_INSPECTION_HOLD'], [
+            'provider' => 'CUSTOMS_CEISA',
+            'provider_name' => 'DJBC CEISA 4.0 Customs Clearance Gateway',
+            'direction' => 'INBOUND',
+            'status' => 'WARNING',
+            'payload' => ['shipment_number' => 'CT-2026-00101', 'lane' => 'RED_LINE'],
+            'response_data' => ['ack' => true, 'code' => 202, 'message' => 'Physical container check scheduled at PSA.'],
+            'triggered_by_user_id' => $operator->id,
+        ]);
+
+        IntegrationLog::firstOrCreate(['shipment_id' => $s3->id, 'event_code' => 'CUSTOMS_CLEARED'], [
+            'provider' => 'CUSTOMS_CEISA',
+            'provider_name' => 'DJBC CEISA 4.0 Customs Clearance Gateway',
+            'direction' => 'INBOUND',
+            'status' => 'SUCCESS',
+            'payload' => ['shipment_number' => 'CT-2026-00103', 'doc' => 'SPPB-2026-8841'],
+            'response_data' => ['ack' => true, 'code' => 200, 'message' => 'Quarantine & export permit cleared.'],
+            'triggered_by_user_id' => $operator->id,
         ]);
 
         // Notifications
@@ -443,22 +685,24 @@ class CargoTraceSeeder extends Seeder
         ]);
 
         // Audit Logs
-        AuditLog::record(
-            action: 'CREATE',
-            entityType: 'Shipment',
-            entityId: $s1->id,
-            oldValues: null,
-            newValues: ['shipment_number' => 'CT-2026-00101', 'status' => 'CREATED'],
-            actor: $operator
-        );
+        if (AuditLog::count() === 0) {
+            AuditLog::record(
+                action: 'CREATE',
+                entityType: 'Shipment',
+                entityId: $s1->id,
+                oldValues: null,
+                newValues: ['shipment_number' => 'CT-2026-00101', 'status' => 'CREATED'],
+                actor: $operator
+            );
 
-        AuditLog::record(
-            action: 'EXCEPTION_LOGGED',
-            entityType: 'ShipmentException',
-            entityId: 1,
-            oldValues: null,
-            newValues: ['type' => 'CUSTOMS_HOLD', 'severity' => 'MEDIUM'],
-            actor: $operator
-        );
+            AuditLog::record(
+                action: 'EXCEPTION_LOGGED',
+                entityType: 'ShipmentException',
+                entityId: 1,
+                oldValues: null,
+                newValues: ['type' => 'CUSTOMS_HOLD', 'severity' => 'MEDIUM'],
+                actor: $operator
+            );
+        }
     }
 }

@@ -2,12 +2,15 @@
 
 namespace App\Services;
 
+use App\Mail\ShipmentNotificationMail;
 use App\Models\AuditLog;
 use App\Models\Notification;
 use App\Models\Shipment;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 class ShipmentService
@@ -78,6 +81,7 @@ class ShipmentService
                 'origin_location_id' => $data['origin_location_id'],
                 'destination_location_id' => $data['destination_location_id'],
                 'cargo_type' => $data['cargo_type'] ?? 'GENERAL',
+                'scenario_group' => strtoupper($data['scenario_group'] ?? app(GroupScenarioService::class)->getActiveScenarioCode()),
                 'total_weight_kg' => $data['total_weight_kg'] ?? 0,
                 'total_volume_cbm' => $data['total_volume_cbm'] ?? 0,
                 'expected_departure' => $data['expected_departure'],
@@ -120,7 +124,7 @@ class ShipmentService
                 'created_by_user_id' => $actor?->id,
             ]);
 
-            // Notify customer
+            // Notify customer (In-App + Email)
             Notification::create([
                 'user_id' => $shipment->customer_id,
                 'shipment_id' => $shipment->id,
@@ -129,6 +133,13 @@ class ShipmentService
                 'type' => 'INFO',
                 'link' => "/shipments/{$shipment->id}",
             ]);
+
+            $this->dispatchEmailAlert(
+                $shipment,
+                'Shipment Created',
+                "Shipment {$shipment->shipment_number} has been created and registered in the system.",
+                'INFO'
+            );
 
             // Audit log
             AuditLog::record(
@@ -161,7 +172,8 @@ class ShipmentService
             if (isset($data['expected_arrival']) || isset($data['estimated_arrival'])) {
                 $expected = Carbon::parse($data['expected_arrival'] ?? $shipment->expected_arrival);
                 $estimated = Carbon::parse($data['estimated_arrival'] ?? ($shipment->estimated_arrival ?? $expected));
-                
+
+                $shipment->expected_arrival = $expected;
                 $delayEvaluation = $this->etaService->evaluateDelay($shipment, $estimated);
                 $data['delay_status'] = $delayEvaluation['delay_status'];
                 $data['delay_duration_hours'] = $delayEvaluation['delay_duration_hours'];
@@ -183,6 +195,79 @@ class ShipmentService
 
             return $shipment->fresh();
         });
+    }
+
+    /**
+     * Special Admin-only procedure to reopen a terminal (DELIVERED/CANCELLED) shipment with mandatory justification.
+     */
+    public function reopenTerminalShipment(Shipment $shipment, string $reason, User $actor): Shipment
+    {
+        if (! $actor->isAdmin()) {
+            throw ValidationException::withMessages([
+                'authorization' => 'Only Administrators are authorized to execute the terminal shipment reopen procedure.',
+            ]);
+        }
+
+        if (! $shipment->isDelivered() && ! $shipment->isCancelled()) {
+            throw ValidationException::withMessages([
+                'status' => 'Only terminal shipments (DELIVERED or CANCELLED) require the special reopen procedure.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($shipment, $reason, $actor) {
+            $oldStatus = $shipment->current_status;
+            $targetStatus = 'IN_TRANSIT';
+
+            $shipment->update([
+                'current_status' => $targetStatus,
+                'actual_arrival' => null,
+            ]);
+
+            $shipment->trackingEvents()->create([
+                'event_type' => 'SPECIAL_REOPEN',
+                'status' => $targetStatus,
+                'location_name' => 'Control Tower Admin Override',
+                'event_time' => now(),
+                'description' => "[SPECIAL REOPEN FROM {$oldStatus}] Reason: {$reason}",
+                'is_exception' => true,
+                'created_by_user_id' => $actor->id,
+            ]);
+
+            Notification::create([
+                'user_id' => $shipment->customer_id,
+                'shipment_id' => $shipment->id,
+                'title' => 'Shipment Reopened (Admin Procedure)',
+                'message' => "Shipment {$shipment->shipment_number} was reopened from {$oldStatus} to {$targetStatus}. Reason: {$reason}",
+                'type' => 'WARNING',
+                'link' => "/shipments/{$shipment->id}",
+            ]);
+
+            AuditLog::record(
+                action: 'SPECIAL_REOPEN',
+                entityType: 'Shipment',
+                entityId: $shipment->id,
+                oldValues: ['current_status' => $oldStatus],
+                newValues: ['current_status' => $targetStatus, 'reason' => $reason],
+                actor: $actor
+            );
+
+            return $shipment->fresh();
+        });
+    }
+
+    /**
+     * Dispatch email notification safely without blocking transactions if mail transport is unavailable.
+     */
+    public function dispatchEmailAlert(Shipment $shipment, string $title, string $message, string $type = 'INFO'): void
+    {
+        try {
+            $customer = $shipment->customer;
+            if ($customer && $customer->email) {
+                Mail::to($customer->email)->send(new ShipmentNotificationMail($shipment, $title, $message, $type));
+            }
+        } catch (\Throwable $e) {
+            Log::info("Email alert skipped/logged ({$title}): {$e->getMessage()}");
+        }
     }
 
     /**

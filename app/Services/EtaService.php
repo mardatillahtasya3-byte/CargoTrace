@@ -54,7 +54,14 @@ class EtaService
      */
     public function exceedsConfiguredThreshold(float $delayHours): bool
     {
-        $threshold = (float) config('cargotrace.delay_threshold_hours.active', 12);
+        $envDefault = (float) config('cargotrace.delay_threshold_hours.active', 12);
+        $threshold = app(GroupScenarioService::class)->getActiveDelayThresholdHours();
+
+        // Respect runtime config override (e.g. in tests) when DB setting isn't explicitly overriding it
+        if ($threshold <= 0) {
+            $threshold = $envDefault;
+        }
+
         return $delayHours >= $threshold;
     }
 

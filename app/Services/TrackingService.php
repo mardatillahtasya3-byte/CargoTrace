@@ -93,7 +93,7 @@ class TrackingService
 
             $shipment->update($shipmentUpdates);
 
-            // 6. Notify customer of progress
+            // 6. Notify customer of progress (In-App + Email)
             Notification::create([
                 'user_id' => $shipment->customer_id,
                 'shipment_id' => $shipment->id,
@@ -102,6 +102,13 @@ class TrackingService
                 'type' => $trackingEvent->is_exception ? 'WARNING' : 'INFO',
                 'link' => "/shipments/{$shipment->id}",
             ]);
+
+            $this->shipmentService->dispatchEmailAlert(
+                $shipment,
+                "Shipment Update: {$targetStatus}",
+                "Shipment {$shipment->shipment_number} status is now {$targetStatus}. {$trackingEvent->description}",
+                $trackingEvent->is_exception ? 'WARNING' : 'INFO'
+            );
 
             // 7. Audit log
             AuditLog::record(

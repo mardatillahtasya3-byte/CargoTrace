@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Carrier;
+use App\Models\Invoice;
 use App\Models\Shipment;
 use App\Models\ShipmentException;
 use App\Models\TrackingEvent;
+use App\Services\GroupScenarioService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,10 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        protected GroupScenarioService $groupScenarioService
+    ) {}
+
     public function index(Request $request): View
     {
         $user = Auth::user();
@@ -28,11 +33,24 @@ class DashboardController extends Controller
             ->whereHas('shipment', fn ($q) => $q->forUser($user))
             ->count();
 
-        $onTimeRate = $totalShipments > 0 
-            ? round((($totalShipments - $delayedCount) / $totalShipments) * 100, 1) 
+        $onTimeRate = $totalShipments > 0
+            ? round((($totalShipments - $delayedCount) / $totalShipments) * 100, 1)
             : 100.0;
 
         $averageDelayHours = round((clone $baseQuery)->where('delay_status', 'DELAYED')->avg('delay_duration_hours') ?? 0, 1);
+
+        // Average Exception Resolution Time (Group C primary KPI)
+        $resolvedExceptions = ShipmentException::query()
+            ->where('status', 'RESOLVED')
+            ->whereNotNull('resolved_at')
+            ->whereHas('shipment', fn ($q) => $q->forUser($user))
+            ->get();
+
+        $avgExceptionResolutionHours = 0.0;
+        if ($resolvedExceptions->isNotEmpty()) {
+            $totalResHours = $resolvedExceptions->sum(fn ($e) => $e->detected_at->floatDiffInHours($e->resolved_at));
+            $avgExceptionResolutionHours = round($totalResHours / $resolvedExceptions->count(), 1);
+        }
 
         // Chart Data: Status Distribution
         $byStatus = (clone $baseQuery)
@@ -72,10 +90,21 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
+        $activeInfo = $this->groupScenarioService->getActiveScenarioInfo();
         $scenarioConfig = [
-            'active_scenario' => config('cargotrace.default_group_scenario', 'A'),
-            'delay_threshold' => config('cargotrace.delay_threshold_hours.active', 12),
+            'active_scenario' => $activeInfo['code'],
+            'delay_threshold' => $activeInfo['delay_threshold_hours'],
+            'route' => $activeInfo['route'],
+            'primary_exception' => $activeInfo['primary_exception'],
+            'primary_kpi' => $activeInfo['primary_kpi'],
         ];
+
+        $groupAnalytics = $this->groupScenarioService->getAllGroupAnalytics($user);
+
+        $unpaidInvoicesTotal = Invoice::query()
+            ->where('status', 'UNPAID')
+            ->when($user->isCustomer(), fn ($q) => $q->where('customer_id', $user->id))
+            ->sum('total_amount');
 
         return view('dashboard.index', compact(
             'totalShipments',
@@ -85,12 +114,15 @@ class DashboardController extends Controller
             'openExceptionsCount',
             'onTimeRate',
             'averageDelayHours',
+            'avgExceptionResolutionHours',
             'byStatus',
             'byCarrier',
             'exceptionsByType',
             'recentShipments',
             'recentEvents',
-            'scenarioConfig'
+            'scenarioConfig',
+            'groupAnalytics',
+            'unpaidInvoicesTotal'
         ));
     }
 }

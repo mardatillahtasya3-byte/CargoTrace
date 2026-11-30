@@ -47,4 +47,41 @@ class LocationController extends Controller
             'data' => $location,
         ], 201);
     }
+
+    public function update(Request $request, Location $location): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user->isAdmin()) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        $validated = $request->validate([
+            'name' => ['sometimes', 'string', 'max:255'],
+            'type' => ['sometimes', 'string', 'in:PORT,AIRPORT,WAREHOUSE,HUB,CUSTOMS'],
+            'city' => ['sometimes', 'string', 'max:100'],
+            'country' => ['sometimes', 'string', 'max:100'],
+            'country_code' => ['sometimes', 'string', 'max:3'],
+            'latitude' => ['sometimes', 'numeric', 'between:-90,90'],
+            'longitude' => ['sometimes', 'numeric', 'between:-180,180'],
+            'timezone' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $location->update($validated);
+        return response()->json(['message' => 'Location updated successfully.', 'data' => $location->fresh()]);
+    }
+
+    public function destroy(Request $request, Location $location): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user->isAdmin()) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        if ($location->outboundShipments()->exists() || $location->inboundShipments()->exists()) {
+            return response()->json(['message' => 'Location in use by shipments.'], 422);
+        }
+
+        $location->delete();
+        return response()->json(['message' => 'Location deleted successfully.']);
+    }
 }

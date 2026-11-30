@@ -10,15 +10,24 @@
             <p class="text-xs text-slate-500 mt-1">Pemantauan visibilitas pengiriman real-time, deteksi keterlambatan, dan manajemen kendala rute.</p>
         </div>
 
-        <!-- Banner Parameter Skenario Kelompok UAS -->
-        <div class="flex items-center space-x-2 bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
-            <div class="text-xs">
-                <span class="text-slate-500 font-medium">Skenario UAS:</span>
-                <span class="font-bold text-slate-800">Kelompok {{ $scenarioConfig['active_scenario'] }}</span>
-                <span class="text-slate-400">|</span>
-                <span class="text-slate-500">Batas Toleransi Delay:</span>
-                <span class="font-bold text-blue-600">{{ $scenarioConfig['delay_threshold'] }} Jam</span>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Tombol Cepat Peta Transportasi -->
+            <a href="{{ route('map.fleet') }}" class="inline-flex items-center space-x-2 px-3.5 py-2 bg-gradient-to-r from-[#9F1239] to-[#BE123C] hover:from-[#881337] hover:to-[#9F1239] text-[#FDFBF7] rounded-xl text-xs font-bold shadow-md shadow-rose-950/20 transition group">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span>Peta Transportasi Live</span>
+                <span class="text-[10px] bg-[#4C0519]/70 px-1.5 py-0.5 rounded text-amber-300 font-extrabold group-hover:scale-105 transition">GPS</span>
+            </a>
+
+            <!-- Banner Parameter Skenario Kelompok UAS -->
+            <div class="flex items-center space-x-2 bg-white border border-[#DEC5A8] rounded-xl px-3.5 py-2 shadow-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#BE123C]"></span>
+                <div class="text-xs">
+                    <span class="text-slate-500 font-medium">Skenario UAS:</span>
+                    <span class="font-bold text-[#881337]">Kelompok {{ $scenarioConfig['active_scenario'] }}</span>
+                    <span class="text-slate-300">|</span>
+                    <span class="text-slate-500">Delay Max:</span>
+                    <span class="font-bold text-[#BE123C]">{{ $scenarioConfig['delay_threshold'] }} Jam</span>
+                </div>
             </div>
         </div>
     </div>

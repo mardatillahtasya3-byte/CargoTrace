@@ -6,13 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Carrier;
 use App\Models\Shipment;
 use App\Models\ShipmentException;
+use App\Services\GroupScenarioService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class DashboardStatsController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, GroupScenarioService $groupScenarioService): JsonResponse
     {
         $user = $request->user();
 
@@ -71,6 +72,8 @@ class DashboardStatsController extends Controller
                 'by_carrier' => $byCarrier,
                 'exceptions_by_type' => $exceptionsByType,
             ],
+            'active_scenario' => $groupScenarioService->getActiveScenarioInfo(),
+            'group_analytics' => $groupScenarioService->getAllGroupAnalytics($user),
         ]);
     }
 }

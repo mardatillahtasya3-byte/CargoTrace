@@ -14,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 class ExceptionService
 {
     public function __construct(
-        protected EtaService $etaService
+        protected EtaService $etaService,
+        protected ShipmentService $shipmentService
     ) {}
 
     /**
@@ -57,7 +58,7 @@ class ExceptionService
                 'created_by_user_id' => $actor?->id,
             ]);
 
-            // Notify customer
+            // Notify customer (In-App + Email)
             Notification::create([
                 'user_id' => $shipment->customer_id,
                 'shipment_id' => $shipment->id,
@@ -66,6 +67,13 @@ class ExceptionService
                 'type' => 'DANGER',
                 'link' => "/shipments/{$shipment->id}",
             ]);
+
+            $this->shipmentService->dispatchEmailAlert(
+                $shipment,
+                "Exception Alert: {$exception->exception_type}",
+                "An operational issue ({$exception->exception_type}) was recorded for shipment {$shipment->shipment_number}: {$exception->description}",
+                'DANGER'
+            );
 
             // Audit log
             AuditLog::record(
@@ -111,6 +119,13 @@ class ExceptionService
                     'type' => 'SUCCESS',
                     'link' => "/shipments/{$shipment->id}",
                 ]);
+
+                $this->shipmentService->dispatchEmailAlert(
+                    $shipment,
+                    "Exception Resolved: {$exception->exception_type}",
+                    "The issue ({$exception->exception_type}) on shipment {$shipment->shipment_number} has been resolved. Notes: {$exception->resolution_notes}",
+                    'SUCCESS'
+                );
             }
 
             // Audit log

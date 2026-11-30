@@ -5,10 +5,16 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CarrierController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExceptionController;
+use App\Http\Controllers\IntegrationController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\MapController;
+use App\Http\Controllers\MicroserviceController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\TrackingEventController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -35,8 +41,12 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/peta-transportasi', [MapController::class, 'index'])->name('map.fleet');
 
-    // Shipments
+    // Group A/B/C Scenario Switcher (Admin & Operator)
+    Route::post('/scenario/switch', [SettingController::class, 'switchScenario'])->name('scenario.switch');
+
+    // Shipments CRUD + Tracking + Exceptions + GPS Ping + Admin Reopen
     Route::get('/shipments', [ShipmentController::class, 'index'])->name('shipments.index');
     Route::get('/shipments/create', [ShipmentController::class, 'create'])->name('shipments.create');
     Route::post('/shipments', [ShipmentController::class, 'store'])->name('shipments.store');
@@ -44,6 +54,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/shipments/{shipment}/edit', [ShipmentController::class, 'edit'])->name('shipments.edit');
     Route::put('/shipments/{shipment}', [ShipmentController::class, 'update'])->name('shipments.update');
     Route::delete('/shipments/{shipment}', [ShipmentController::class, 'destroy'])->name('shipments.destroy');
+    Route::post('/shipments/{shipment}/reopen', [ShipmentController::class, 'reopen'])->name('shipments.reopen');
+    Route::post('/shipments/{shipment}/gps-ping', [ShipmentController::class, 'pingGps'])->name('shipments.gps_ping');
 
     // Tracking Events & Exceptions
     Route::post('/shipments/{shipment}/tracking', [TrackingEventController::class, 'store'])->name('shipments.tracking.store');
@@ -55,12 +67,39 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read_all');
 
+    // Freight Billing & Payment Simulator (All authenticated users; Customer scoped to own invoices)
+    Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+    Route::post('/invoices', [InvoiceController::class, 'store'])->name('invoices.store');
+    Route::post('/invoices/{invoice}/pay', [InvoiceController::class, 'pay'])->name('invoices.pay');
+
+    // Customers & Users CRUD (Admin manages all roles; Operator manages Customers)
+    Route::middleware('role:admin,operator')->group(function () {
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
+        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+
+        // Simulated Port/Customs/Carrier EDI Integrations & Microservices/AI Hub
+        Route::get('/integrations', [IntegrationController::class, 'index'])->name('integrations.index');
+        Route::post('/integrations/simulate', [IntegrationController::class, 'simulate'])->name('integrations.simulate');
+        Route::get('/microservices', [MicroserviceController::class, 'index'])->name('microservices.index');
+    });
+
     // Administrator Only Area
     Route::middleware('role:admin')->group(function () {
         Route::get('/carriers', [CarrierController::class, 'index'])->name('carriers.index');
         Route::post('/carriers', [CarrierController::class, 'store'])->name('carriers.store');
+        Route::put('/carriers/{carrier}', [CarrierController::class, 'update'])->name('carriers.update');
+        Route::delete('/carriers/{carrier}', [CarrierController::class, 'destroy'])->name('carriers.destroy');
+
         Route::get('/locations', [LocationController::class, 'index'])->name('locations.index');
         Route::post('/locations', [LocationController::class, 'store'])->name('locations.store');
+        Route::put('/locations/{location}', [LocationController::class, 'update'])->name('locations.update');
+        Route::delete('/locations/{location}', [LocationController::class, 'destroy'])->name('locations.destroy');
+        Route::get('/locations/geocode', [LocationController::class, 'geocode'])->name('locations.geocode');
+
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit_logs.index');
+        Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
+        Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
     });
 });

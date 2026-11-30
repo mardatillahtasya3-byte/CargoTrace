@@ -21,6 +21,7 @@ class Shipment extends Model
         'origin_location_id',
         'destination_location_id',
         'cargo_type',
+        'scenario_group',
         'total_weight_kg',
         'total_volume_cbm',
         'expected_departure',
@@ -100,6 +101,21 @@ class Shipment extends Model
         return $this->hasMany(Notification::class);
     }
 
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class)->latest();
+    }
+
+    public function integrationLogs(): HasMany
+    {
+        return $this->hasMany(IntegrationLog::class)->latest();
+    }
+
+    public function gpsTelemetryLogs(): HasMany
+    {
+        return $this->hasMany(GpsTelemetryLog::class)->latest('recorded_at');
+    }
+
     public function isDelivered(): bool
     {
         return $this->current_status === 'DELIVERED';
@@ -160,5 +176,52 @@ class Shipment extends Model
             return $query;
         }
         return $query->where('delay_status', $delayStatus);
+    }
+
+    public function scopeFilterOrigin(Builder $query, ?int $originId): Builder
+    {
+        if (empty($originId)) {
+            return $query;
+        }
+        return $query->where('origin_location_id', $originId);
+    }
+
+    public function scopeFilterDestination(Builder $query, ?int $destinationId): Builder
+    {
+        if (empty($destinationId)) {
+            return $query;
+        }
+        return $query->where('destination_location_id', $destinationId);
+    }
+
+    public function scopeFilterScenarioGroup(Builder $query, ?string $group): Builder
+    {
+        if (blank($group) || $group === 'ALL') {
+            return $query;
+        }
+        return $query->where('scenario_group', strtoupper($group));
+    }
+
+    public function scopeFilterDateRange(Builder $query, ?string $from, ?string $to): Builder
+    {
+        if (filled($from)) {
+            $query->whereDate('expected_departure', '>=', $from);
+        }
+        if (filled($to)) {
+            $query->whereDate('expected_departure', '<=', $to);
+        }
+        return $query;
+    }
+
+    public function scopeApplySort(Builder $query, ?string $sortBy, ?string $sortDir = 'desc'): Builder
+    {
+        $direction = strtolower((string) $sortDir) === 'asc' ? 'asc' : 'desc';
+        $allowed = ['id', 'shipment_number', 'expected_departure', 'expected_arrival', 'delay_duration_hours', 'total_weight_kg', 'current_status'];
+
+        if (in_array($sortBy, $allowed, true)) {
+            return $query->orderBy($sortBy, $direction);
+        }
+
+        return $query->latest('id');
     }
 }

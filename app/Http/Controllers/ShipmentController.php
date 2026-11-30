@@ -7,7 +7,9 @@ use App\Models\Carrier;
 use App\Models\Location;
 use App\Models\Shipment;
 use App\Models\User;
+use App\Services\AiEtaPredictionService;
 use App\Services\ExternalApiService;
+use App\Services\GpsTelemetryService;
 use App\Services\ShipmentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,9 @@ class ShipmentController extends Controller
 {
     public function __construct(
         protected ShipmentService $shipmentService,
-        protected ExternalApiService $weatherService
+        protected ExternalApiService $weatherService,
+        protected AiEtaPredictionService $aiPredictor,
+        protected GpsTelemetryService $gpsTelemetryService
     ) {}
 
     public function index(Request $request): View
@@ -31,14 +35,19 @@ class ShipmentController extends Controller
             ->forUser($user)
             ->search($request->input('search'))
             ->filterStatus($request->input('status'))
-            ->filterCarrier($request->input('carrier_id'))
+            ->filterCarrier($request->integer('carrier_id') ?: null)
+            ->filterOrigin($request->integer('origin_location_id') ?: null)
+            ->filterDestination($request->integer('destination_location_id') ?: null)
+            ->filterScenarioGroup($request->input('scenario_group'))
             ->filterDelay($request->input('delay_status'))
-            ->latest('id');
+            ->filterDateRange($request->input('date_from'), $request->input('date_to'))
+            ->applySort($request->input('sort_by'), $request->input('sort_dir', 'desc'));
 
         $shipments = $query->paginate(10)->withQueryString();
         $carriers = Carrier::where('is_active', true)->orderBy('name')->get();
+        $locations = Location::orderBy('country')->orderBy('name')->get();
 
-        return view('shipments.index', compact('shipments', 'carriers'));
+        return view('shipments.index', compact('shipments', 'carriers', 'locations'));
     }
 
     public function create(): View
@@ -63,6 +72,7 @@ class ShipmentController extends Controller
             'origin_location_id' => ['required', 'exists:locations,id'],
             'destination_location_id' => ['required', 'exists:locations,id', 'different:origin_location_id'],
             'cargo_type' => ['required', 'string'],
+            'scenario_group' => ['nullable', 'in:A,B,C'],
             'total_weight_kg' => ['required', 'numeric', 'min:0.01'],
             'total_volume_cbm' => ['nullable', 'numeric', 'min:0'],
             'expected_departure' => ['required', 'date'],
@@ -78,7 +88,6 @@ class ShipmentController extends Controller
             'items.*.hs_code' => ['nullable', 'string'],
         ]);
 
-        // Filter out empty items
         if (! empty($validated['items'])) {
             $validated['items'] = array_filter($validated['items'], fn ($i) => ! empty($i['item_description']));
         }
@@ -86,7 +95,7 @@ class ShipmentController extends Controller
         $shipment = $this->shipmentService->createShipment($validated, Auth::user());
 
         return redirect()->route('shipments.show', $shipment)
-            ->with('success', "Shipment {$shipment->shipment_number} created successfully.");
+            ->with('success', "Pengiriman {$shipment->shipment_number} berhasil dibuat.");
     }
 
     public function show(Shipment $shipment): View
@@ -103,12 +112,13 @@ class ShipmentController extends Controller
             'trackingEvents.creator',
             'exceptions.loggedBy',
             'exceptions.resolvedBy',
+            'invoices',
+            'integrationLogs',
+            'gpsTelemetryLogs',
         ]);
 
-        // Prepare coordinates for Leaflet map
         $mapPoints = [];
 
-        // Origin
         if ($shipment->origin && $shipment->origin->latitude && $shipment->origin->longitude) {
             $mapPoints[] = [
                 'type' => 'origin',
@@ -120,7 +130,6 @@ class ShipmentController extends Controller
             ];
         }
 
-        // Tracking waypoints
         foreach ($shipment->trackingEvents as $event) {
             if ($event->latitude && $event->longitude) {
                 $mapPoints[] = [
@@ -135,7 +144,6 @@ class ShipmentController extends Controller
             }
         }
 
-        // Destination
         if ($shipment->destination && $shipment->destination->latitude && $shipment->destination->longitude) {
             $mapPoints[] = [
                 'type' => 'destination',
@@ -147,7 +155,6 @@ class ShipmentController extends Controller
             ];
         }
 
-        // Fetch live weather at current location or destination
         $latestEventWithCoords = $shipment->trackingEvents->whereNotNull('latitude')->last();
         $targetLat = $latestEventWithCoords?->latitude ?? $shipment->destination?->latitude ?? $shipment->origin?->latitude;
         $targetLng = $latestEventWithCoords?->longitude ?? $shipment->destination?->longitude ?? $shipment->origin?->longitude;
@@ -159,9 +166,10 @@ class ShipmentController extends Controller
             $weather['location_name'] = $weatherLocationName;
         }
 
+        $aiPrediction = $this->aiPredictor->predict($shipment, $weather);
         $allLocations = Location::orderBy('name')->get();
 
-        return view('shipments.show', compact('shipment', 'mapPoints', 'weather', 'allLocations'));
+        return view('shipments.show', compact('shipment', 'mapPoints', 'weather', 'aiPrediction', 'allLocations'));
     }
 
     public function edit(Shipment $shipment): View
@@ -180,12 +188,16 @@ class ShipmentController extends Controller
         Gate::authorize('update', $shipment);
 
         $validated = $request->validate([
+            'customer_id' => ['sometimes', 'exists:users,id'],
             'carrier_id' => ['required', 'exists:carriers,id'],
+            'origin_location_id' => ['sometimes', 'exists:locations,id'],
+            'destination_location_id' => ['sometimes', 'exists:locations,id', 'different:origin_location_id'],
             'cargo_type' => ['required', 'string'],
+            'scenario_group' => ['sometimes', 'in:A,B,C'],
             'total_weight_kg' => ['required', 'numeric', 'min:0.01'],
             'total_volume_cbm' => ['nullable', 'numeric', 'min:0'],
             'expected_departure' => ['required', 'date'],
-            'expected_arrival' => ['required', 'date'],
+            'expected_arrival' => ['required', 'date', 'after:expected_departure'],
             'estimated_arrival' => ['nullable', 'date'],
             'special_instructions' => ['nullable', 'string'],
         ]);
@@ -193,19 +205,47 @@ class ShipmentController extends Controller
         $this->shipmentService->updateShipment($shipment, $validated, Auth::user());
 
         return redirect()->route('shipments.show', $shipment)
-            ->with('success', 'Shipment updated successfully.');
+            ->with('success', 'Data pengiriman berhasil diperbarui.');
     }
 
     public function destroy(Shipment $shipment): RedirectResponse
     {
         Gate::authorize('delete', $shipment);
 
-        $num = $shipment->shipment_number;
+        $shipmentNumber = $shipment->shipment_number;
+        $shipmentId = $shipment->id;
         $shipment->delete();
 
-        AuditLog::record('DELETE', 'Shipment', $shipment->id, ['shipment_number' => $num], null, Auth::user());
+        AuditLog::record('DELETE', 'Shipment', $shipmentId, ['shipment_number' => $shipmentNumber], null, Auth::user());
 
         return redirect()->route('shipments.index')
-            ->with('success', "Shipment {$num} has been deleted.");
+            ->with('success', "Pengiriman {$shipmentNumber} berhasil dihapus.");
+    }
+
+    public function reopen(Request $request, Shipment $shipment): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $user->isAdmin()) {
+            abort(403, 'Only Administrators can perform the special reopen procedure.');
+        }
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:10', 'max:500'],
+        ]);
+
+        $this->shipmentService->reopenTerminalShipment($shipment, $validated['reason'], $user);
+
+        return redirect()->route('shipments.show', $shipment)
+            ->with('success', "Prosedur khusus Admin: Pengiriman {$shipment->shipment_number} berhasil dibuka kembali ke status IN_TRANSIT.");
+    }
+
+    public function pingGps(Shipment $shipment): RedirectResponse
+    {
+        Gate::authorize('update', $shipment);
+
+        $ping = $this->gpsTelemetryService->simulateNextPing($shipment);
+
+        return redirect()->route('shipments.show', $shipment)
+            ->with('success', "Simulasi GPS IoT ({$ping->device_id}) tercatat di koordinat {$ping->latitude}, {$ping->longitude}.");
     }
 }
