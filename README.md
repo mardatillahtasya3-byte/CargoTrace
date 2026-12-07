@@ -26,7 +26,7 @@ In modern international freight forwarding and supply chain logistics:
 - **Audit-Grade Chronological Timeline:** Immutable event ledger preventing retro-dated updates or overwriting historical events.
 - **Algorithmic ETA & Delay Engine:** Dynamic calculation of schedule deviations, automatic classification of delay severity (`LOW`, `MEDIUM`, `HIGH`), and configurable Group A/B/C scenario thresholds.
 - **Exception Management Hub:** Structured escalation, tracking, and resolution workflow for operational exceptions (`CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, etc.).
-- **Interactive Real-Time Fleet Map (`/peta-transportasi`):** Integrated **Leaflet.js** with multi-layer map switching (**OpenStreetMap**, **CARTO Light**, **Esri Satellite**), full-world initial overview without forced auto-zoom, unified pan D-pad + zoom slider controls, keyboard shortcuts, true fullscreen mode with fleet drawer, Pacific/dateline-aware route wrapping, live GPS simulation, and **Open-Meteo** weather telemetry on shipment detail maps.
+- **Interactive Real-Time Fleet Map (`/peta-transportasi`):** Integrated **Leaflet.js** with multi-layer map switching (**OpenStreetMap**, **CARTO Light**, **Esri Satellite**), `Fit Semua` and `Global` view controls (full-world initial overview without forced auto-zoom), unified pan D-pad + zoom slider controls, keyboard shortcuts, true fullscreen mode with fleet drawer, Pacific/dateline-aware route wrapping, live GPS simulation, and **Open-Meteo** weather telemetry on shipment detail maps.
 - **Extended Logistics Modules:** Freight Billing & Invoices (`/invoices`), separated Customer Management (`/customers` with 10 seeded enterprise customers) & Internal User Management (`/users`), Port/Customs EDI Integration Simulator (`/integrations`), AI ETA Predictor & Microservice Health (`/microservices`), and Group A/B/C Scenario Switcher (`/settings`).
 - **Role-Based Access Control (RBAC):** Strict server-side policies segregating Administrator, Logistics Operator, and Customer data access.
 - **RESTful API with Sanctum:** Full JSON API specification with token/session authentication, live fleet positions, GPS IoT telemetry pings, validation, pagination, and error isolation.
@@ -238,9 +238,9 @@ The system supports unique group parameters through `config/cargotrace.php` or `
 
 ---
 
-## 6. Demo Accounts (1-Click Login in Web UI)
+## 6. Demo Accounts
 
-For quick demonstration during examiner interviews, direct 1-click login buttons (and a top-bar role switcher) are provided in the web UI. The seeder (`CargoTraceSeeder`) also populates **10 enterprise customer accounts** (including Acme Global Trading Ltd, Pacific Electronics Corp, PT Nusantara Agro Ekspor, PT Samudra Logistik Mandiri, CV Maritim Jaya Abadi, PT Indo Farma Global, Nippon Precision Motors, PT Tekstil Prima Sentosa, EuroChem Industrial GmbH, and PT Sinar Pangan Sejahtera) for shipment booking and customer management:
+Sign in on `/login` using email and password credentials via the **Login** button. Once authenticated, a top-bar role switcher in the navigation bar allows switching between demo roles (`admin`, `operator`, and `customer`). The seeder (`CargoTraceSeeder`) also populates **10 enterprise customer accounts** (including Acme Global Trading Ltd, Pacific Electronics Corp, PT Nusantara Agro Ekspor, PT Samudra Logistik Mandiri, CV Maritim Jaya Abadi, PT Indo Farma Global, Nippon Precision Motors, PT Tekstil Prima Sentosa, EuroChem Industrial GmbH, and PT Sinar Pangan Sejahtera) for shipment booking and customer management:
 
 | Role | Demo Email | Password | Access Scope |
 |---|---|---|---|
@@ -401,9 +401,15 @@ A complete Postman collection is included in the project root: `CargoTrace.postm
 
 ---
 
-## 10. Deployment Guide (Cloud / VPS)
+## 10. Deployment Guide (Railway / Docker & Cloud / VPS)
 
-### Production Checklist:
+### Option A: Railway / Docker Deployment (`Dockerfile` + `railway.toml`)
+CargoTrace includes a production-ready `Dockerfile`, `docker/start.sh`, and `railway.toml` configured for Railway (with `/up` healthcheck and HTTPS reverse-proxy support):
+1. Connect the GitHub repository to Railway (Railway builds automatically via `Dockerfile`).
+2. Set `APP_KEY` and `APP_URL` in Railway Variables (plus `DB_CONNECTION=mysql` and `DB_HOST` / `DB_PORT` / `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` if using managed MySQL; defaults to SQLite when omitted).
+3. On container startup, `docker/start.sh` binds Apache to `$PORT`, runs `php artisan migrate --force`, seeds demo data automatically if the `users` table is empty, and caches Laravel config, routes, and views.
+
+### Option B: Cloud / VPS Production Checklist (Nginx)
 1. Set production environment variables in `.env`:
    ```env
    APP_ENV=production
@@ -476,8 +482,8 @@ CargoTrace memisahkan kode menjadi beberapa lapisan (*Layered Architecture*):
    - `BillingService`, `GpsTelemetryService`, `ExternalIntegrationService`, `GroupScenarioService`, `MicroserviceHealthService`: Modul tagihan invoice, ping GPS IoT, simulasi EDI bea cukai, konfigurasi Group A/B/C, dan status kesehatan layanan.
    - `ExternalApiService`: Memanggil API cuaca live Open-Meteo dengan mekanisme *fallback* jika offline.
 4. **Antarmuka Utama & Peta Armada (`/peta-transportasi`):**
-   - **Tampilan Login & Navbar Merah-Krem:** Latar gambar pelabuhan kargo ([cargo-bg.jpg](public/images/cargo-bg.jpg)) serta navbar responsif berukuran jelas.
-   - **Peta Armada Interaktif:** Saat pertama kali dibuka menampilkan seluruh peta dunia tanpa auto-zoom, baru zoom saat armada dipilih; mendukung ganti layer (`Peta`, `Terang`, `Satelit`), kontrol D-pad + slider zoom terpadu, shortcut keyboard (`+`/`-`, `R`, `[`/`]`, `F`, `Esc`), mode layar penuh dengan drawer armada, rute lintas Pasifik, serta simulasi GPS real-time.
+   - **Tampilan Login & Navbar Merah-Krem:** Halaman `/login` menggunakan form email & kata sandi dengan tombol **Login** dan latar gambar pelabuhan kargo ([cargo-bg.jpg](public/images/cargo-bg.jpg)), serta navbar responsif dengan pengalih peran cepat setelah login.
+   - **Peta Armada Interaktif:** Saat pertama kali dibuka menampilkan seluruh peta dunia tanpa auto-zoom dengan kontrol `Fit Semua` dan `Global` (tanpa tombol preset `Grup A/B/C`); mendukung ganti layer (`Peta`, `Terang`, `Satelit`), kontrol D-pad + slider zoom terpadu, shortcut keyboard (`+`/`-`, `R`, `[`/`]`, `F`, `Esc`), mode layar penuh dengan drawer armada, rute lintas Pasifik, serta simulasi GPS real-time.
    - **Data Pelanggan (10 Klien) & User Terpisah:** `CargoTraceSeeder` menyediakan 10 akun pelanggan (`role = customer`) yang langsung tersedia di dropdown pemesanan kargo (`/shipments/create`) dan halaman khusus **Pelanggan** (`/customers`), terpisah dari halaman **User** (`/users`) untuk manajemen akun internal (`admin` & `operator`).
 
 ---
@@ -534,6 +540,8 @@ Sistem membandingkan waktu perkiraan tiba terbaru (*Estimated Arrival / ETA*) de
   ```powershell
   php artisan migrate:fresh --seed
   ```
+- **Deployment Docker / Railway:**
+  Konfigurasi tersedia pada `Dockerfile`, `docker/start.sh`, dan `railway.toml` (otomatis menjalankan migrasi, seeding awal jika tabel `users` kosong, serta cache produksi Laravel).
 
 ---
 
