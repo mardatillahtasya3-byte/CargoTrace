@@ -3,7 +3,7 @@
 [![Laravel Version](https://img.shields.io/badge/Laravel-12.x-red.svg)](https://laravel.com)
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-blue.svg)](https://php.net)
 [![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20SQLite-orange.svg)](https://www.mysql.com/)
-[![Tests](https://img.shields.io/badge/Tests-29%20Passed%20%28100%25%29-emerald.svg)](tests)
+[![Tests](https://img.shields.io/badge/Tests-32%20Passed%20%28100%25%29-emerald.svg)](tests)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Web Programming 2 — Final Project (UAS)**  
@@ -26,7 +26,9 @@ In modern international freight forwarding and supply chain logistics:
 - **Audit-Grade Chronological Timeline:** Immutable event ledger preventing retro-dated updates or overwriting historical events.
 - **Algorithmic ETA & Delay Engine:** Dynamic calculation of schedule deviations, automatic classification of delay severity (`LOW`, `MEDIUM`, `HIGH`), and configurable Group A/B/C scenario thresholds.
 - **Exception Management Hub:** Structured escalation, tracking, and resolution workflow for operational exceptions (`CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, etc.).
-- **Interactive Real-Time Fleet Map (`/peta-transportasi`):** Integrated **Leaflet.js** with multi-layer map switching (**OpenStreetMap**, **CARTO Light**, **Esri Satellite**), `Fit Semua` and `Global` view controls (full-world initial overview without forced auto-zoom), unified pan D-pad + zoom slider controls, keyboard shortcuts, true fullscreen mode with fleet drawer, Pacific/dateline-aware route wrapping, live GPS simulation, and **Open-Meteo** weather telemetry on shipment detail maps.
+- **Interactive Real-Time Live Maps (`/peta-transportasi` & `/shipments/{id}`):** Integrated **Leaflet.js** across both the Fleet Control Tower map (`/peta-transportasi`) and individual Shipment Tracking pages (`/shipments/{id}`):
+  - **Auto-Live Moving Vehicles:** Ships (`🚢`), cargo aircraft (`✈️`), and trucks (`🚛`) continuously animate along their dateline/Pacific-unwrapped route waypoints on load (with live play/pause, focus, and follow controls), splitting shipment routes into **traveled** (solid) and **remaining** (dashed) paths with a real-time transit progress bar and live GPS coordinates.
+  - **Multi-Layer & Navigation Controls:** Switchable **OpenStreetMap**, **CARTO Light**, and **Esri Satellite** layers, `Fit Semua` / `Global` overview controls, unified pan D-pad + zoom slider, keyboard shortcuts, fullscreen fleet drawer, live `/api/fleet/live-positions` polling, and **Open-Meteo** weather telemetry.
 - **Extended Logistics Modules:** Freight Billing & Invoices (`/invoices`), separated Customer Management (`/customers` with 10 seeded enterprise customers) & Internal User Management (`/users`), Port/Customs EDI Integration Simulator (`/integrations`), AI ETA Predictor & Microservice Health (`/microservices`), and Group A/B/C Scenario Switcher (`/settings`).
 - **Role-Based Access Control (RBAC):** Strict server-side policies segregating Administrator, Logistics Operator, and Customer data access.
 - **RESTful API with Sanctum:** Full JSON API specification with token/session authentication, live fleet positions, GPS IoT telemetry pings, validation, pagination, and error isolation.
@@ -303,7 +305,7 @@ Sign in on `/login` using email and password credentials via the **Login** butto
 
 ## 8. Automated Test Suite
 
-CargoTrace includes **29 automated feature and unit tests** with **106 assertions** covering authentication, state machine transitions, delay math, authorization barriers, separated customer/user management, and REST APIs.
+CargoTrace includes **32 automated feature and unit tests** with **123 assertions** covering authentication, state machine transitions, delay math, authorization barriers, separated customer/user management, live tracking maps, and REST APIs.
 
 ### Running the Tests:
 ```bash
@@ -354,8 +356,13 @@ php artisan test
   ✓ customers endpoint creates customer role and isolates internal users
   ✓ users endpoint only creates internal roles and isolates customers
 
-  Tests:    29 passed (106 assertions)
-  Duration: 1.78s
+   PASS  Tests\Feature\LiveTrackingMapTest
+  ✓ shipment detail page renders live moving map and telemetry
+  ✓ fleet map page auto starts live route movement without group presets
+  ✓ api fleet live positions supports shipment filter and enriched fields
+
+  Tests:    32 passed (123 assertions)
+  Duration: 3.70s
 ```
 
 ---
@@ -481,9 +488,9 @@ CargoTrace memisahkan kode menjadi beberapa lapisan (*Layered Architecture*):
    - `ExceptionService`: Menangani kendala kargo (`CUSTOMS_HOLD`, `WEATHER_DELAY`, `PORT_CONGESTION`, dll.) dan resolusinya.
    - `BillingService`, `GpsTelemetryService`, `ExternalIntegrationService`, `GroupScenarioService`, `MicroserviceHealthService`: Modul tagihan invoice, ping GPS IoT, simulasi EDI bea cukai, konfigurasi Group A/B/C, dan status kesehatan layanan.
    - `ExternalApiService`: Memanggil API cuaca live Open-Meteo dengan mekanisme *fallback* jika offline.
-4. **Antarmuka Utama & Peta Armada (`/peta-transportasi`):**
+4. **Antarmuka Utama, Peta Armada (`/peta-transportasi`) & Pelacakan Pengiriman (`/shipments/{id}`):**
    - **Tampilan Login & Navbar Merah-Krem:** Halaman `/login` menggunakan form email & kata sandi dengan tombol **Login** dan latar gambar pelabuhan kargo ([cargo-bg.jpg](public/images/cargo-bg.jpg)), serta navbar responsif dengan pengalih peran cepat setelah login.
-   - **Peta Armada Interaktif:** Saat pertama kali dibuka menampilkan seluruh peta dunia tanpa auto-zoom dengan kontrol `Fit Semua` dan `Global` (tanpa tombol preset `Grup A/B/C`); mendukung ganti layer (`Peta`, `Terang`, `Satelit`), kontrol D-pad + slider zoom terpadu, shortcut keyboard (`+`/`-`, `R`, `[`/`]`, `F`, `Esc`), mode layar penuh dengan drawer armada, rute lintas Pasifik, serta simulasi GPS real-time.
+   - **Peta Armada & Pelacakan Live Real-Time:** Baik pada `/peta-transportasi` maupun halaman detail pelacakan pengiriman (`/shipments/{id}` saat menekan **Lacak** / **Lacak & Peta**), ikon kendaraan (`🚢` Kapal, `✈️` Pesawat, `🚛` Truk) **otomatis bergerak live** menyusuri rute *waypoints* lintas Pasifik/global lengkap dengan progres transit (`%`), garis rute yang sudah ditempuh vs sisa rute, koordinat GPS real-time, polling API `/api/fleet/live-positions`, kontrol `Fit Semua` & `Global` (tanpa tombol preset `Grup A/B/C`), ganti layer (`Peta`, `Terang`, `Satelit`), D-pad + slider zoom, shortcut keyboard, serta mode layar penuh.
    - **Data Pelanggan (10 Klien) & User Terpisah:** `CargoTraceSeeder` menyediakan 10 akun pelanggan (`role = customer`) yang langsung tersedia di dropdown pemesanan kargo (`/shipments/create`) dan halaman khusus **Pelanggan** (`/customers`), terpisah dari halaman **User** (`/users`) untuk manajemen akun internal (`admin` & `operator`).
 
 ---
@@ -532,7 +539,7 @@ Sistem membandingkan waktu perkiraan tiba terbaru (*Estimated Arrival / ETA*) de
   ```powershell
   php artisan serve
   ```
-- **Menjalankan Pengujian Otomatis (29 Test):**
+- **Menjalankan Pengujian Otomatis (32 Test):**
   ```powershell
   php artisan test
   ```

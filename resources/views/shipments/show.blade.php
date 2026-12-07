@@ -131,27 +131,65 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         <!-- Kolom Kiri: Peta & Telemetri Cuaca (2 Kolom) -->
         <div class="lg:col-span-2 space-y-6">
-            <!-- Peta Interaktif Leaflet.js -->
+            <!-- Peta Interaktif Leaflet.js (Real-Time & Live Transit) -->
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div class="p-4 sm:px-6 border-b border-slate-100 flex items-center justify-between">
+                <div class="p-4 sm:px-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-sm font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                        <h2 class="text-sm font-extrabold text-slate-900 uppercase tracking-wider flex flex-wrap items-center gap-2">
                             <span>Peta Rute & Posisi Geografis Kargo</span>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 mr-1 animate-pulse"></span> LIVE
+                            <span id="shipmentLiveBadge" class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 mr-1 animate-ping"></span>
+                                <span id="shipmentLiveBadgeText">LIVE BERGERAK</span>
                             </span>
                         </h2>
-                        <p class="text-xs text-slate-500">Pelacakan posisi waypoints dan garis rute maritim OpenStreetMap</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Pelacakan posisi armada real-time, progres transit, dan garis rute maritim/udara</p>
                     </div>
-                    <span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-1 rounded-md">Leaflet.js + OSM</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <div class="inline-flex bg-slate-100 border border-slate-200 rounded-lg p-0.5">
+                            <button type="button" onclick="switchShipmentMapLayer('osm')" data-s-layer="osm" class="s-layer-btn px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 text-white transition">Peta</button>
+                            <button type="button" onclick="switchShipmentMapLayer('light')" data-s-layer="light" class="s-layer-btn px-2 py-1 rounded-md text-[10px] font-bold text-slate-600 hover:bg-white transition">Terang</button>
+                            <button type="button" onclick="switchShipmentMapLayer('satellite')" data-s-layer="satellite" class="s-layer-btn px-2 py-1 rounded-md text-[10px] font-bold text-slate-600 hover:bg-white transition">Satelit</button>
+                        </div>
+                        <button type="button" onclick="focusShipmentVehicle()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] rounded-lg border border-slate-200 transition">
+                            Fokus Armada
+                        </button>
+                        <button type="button" id="btnShipmentFollow" onclick="toggleShipmentFollow()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] rounded-lg border border-slate-200 transition">
+                            Ikuti
+                        </button>
+                        <button type="button" id="btnShipmentLiveToggle" onclick="toggleShipmentLive()" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] rounded-lg shadow-sm transition">
+                            ⏸ Jeda Live
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Kontainer Peta Leaflet -->
-                <div id="map" class="h-96 w-full z-10"></div>
+                <div class="relative">
+                    <div id="map" class="h-96 w-full z-10"></div>
+
+                    <!-- Floating Live Telemetry Pill -->
+                    <div class="absolute bottom-3 left-3 right-3 sm:right-auto z-[400] bg-slate-900/90 backdrop-blur-md text-white rounded-xl px-3.5 py-2.5 shadow-xl border border-slate-700/80 max-w-md pointer-events-auto">
+                        <div class="flex items-center justify-between gap-3 text-xs">
+                            <div class="font-extrabold text-amber-300 truncate" id="liveVehicleTitle">
+                                {{ $liveMapMeta['vehicle_name'] }}
+                            </div>
+                            <span class="text-[10px] font-mono bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-400/30 shrink-0" id="liveProgressPct">
+                                0.0%
+                            </span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden my-1.5">
+                            <div id="liveProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-150" style="width: 0%"></div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[10px] text-slate-300">
+                            <span id="liveRouteLeg" class="truncate">{{ $liveMapMeta['origin_city'] }} &rarr; {{ $liveMapMeta['dest_city'] }}</span>
+                            <span class="font-mono text-cyan-300" id="liveCoordsText">-- , --</span>
+                            <span class="text-slate-300" id="liveSpeedText">{{ $liveMapMeta['speed'] }}</span>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- Legenda Peta -->
                 <div class="p-3 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center justify-between text-xs text-slate-600 gap-3">
-                    <div class="flex items-center space-x-4">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                         <span class="flex items-center space-x-1.5">
                             <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
                             <span>Pelabuhan Asal</span>
@@ -163,6 +201,14 @@
                         <span class="flex items-center space-x-1.5">
                             <span class="w-3 h-3 rounded-full bg-red-500"></span>
                             <span>Pelabuhan Tujuan</span>
+                        </span>
+                        <span class="flex items-center space-x-1.5">
+                            <span class="inline-block w-4 h-1 bg-[#BE123C] rounded"></span>
+                            <span>Sudah Ditempuh</span>
+                        </span>
+                        <span class="flex items-center space-x-1.5">
+                            <span class="inline-block w-4 h-0.5 border-t-2 border-dashed border-blue-600"></span>
+                            <span>Sisa Rute</span>
                         </span>
                     </div>
                     <div class="text-[10px] text-slate-400">
@@ -525,47 +571,336 @@
         }
     }
 
+    let shipmentMap = null;
+    let shipmentBaseLayers = {};
+    let currentShipmentLayerKey = 'osm';
+    let vehicleMarker = null;
+    let traveledPolyline = null;
+    let remainingPolyline = null;
+    let unwrappedAnimPts = [];
+    let routeCumLengths = [0];
+    let routeTotalLength = 0;
+    let baseProgress = 0;
+    let currentProgress = 0;
+    let liveRunning = true;
+    let followVehicle = false;
+    let pauseCounter = 0;
+    let liveTimer = null;
+    let livePollTimer = null;
+    const liveMeta = @json($liveMapMeta);
+
+    function unwrapPoints(rawPts) {
+        if (!rawPts || rawPts.length === 0) return [];
+        const unwrapped = [[rawPts[0].lat, rawPts[0].lng]];
+        let prevLng = rawPts[0].lng;
+        for (let i = 1; i < rawPts.length; i++) {
+            let lng = rawPts[i].lng;
+            while (lng - prevLng > 180) lng -= 360;
+            while (lng - prevLng < -180) lng += 360;
+            unwrapped.push([rawPts[i].lat, lng]);
+            prevLng = lng;
+        }
+        return unwrapped;
+    }
+
+    function dedupePolylinePoints(pts) {
+        if (pts.length <= 1) return pts;
+        const clean = [pts[0]];
+        for (let i = 1; i < pts.length; i++) {
+            const prev = clean[clean.length - 1];
+            const dist = Math.hypot(pts[i][0] - prev[0], pts[i][1] - prev[1]);
+            if (dist > 0.0005) {
+                clean.push(pts[i]);
+            }
+        }
+        return clean;
+    }
+
+    function computeRouteMetrics(pts) {
+        routeCumLengths = [0];
+        routeTotalLength = 0;
+        for (let i = 1; i < pts.length; i++) {
+            const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+            routeTotalLength += d;
+            routeCumLengths.push(routeTotalLength);
+        }
+    }
+
+    function projectPointProgress(lat, lng, pts) {
+        if (pts.length < 2 || routeTotalLength === 0) return 0;
+        let bestDist = Infinity;
+        let bestLen = 0;
+        let targetLng = lng;
+        const avgLng = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+        while (targetLng - avgLng > 180) targetLng -= 360;
+        while (targetLng - avgLng < -180) targetLng += 360;
+
+        for (let i = 1; i < pts.length; i++) {
+            const ax = pts[i - 1][0], ay = pts[i - 1][1];
+            const bx = pts[i][0], by = pts[i][1];
+            const dx = bx - ax, dy = by - ay;
+            const lenSq = dx * dx + dy * dy;
+            let t = lenSq > 0 ? ((lat - ax) * dx + (targetLng - ay) * dy) / lenSq : 0;
+            t = Math.max(0, Math.min(1, t));
+            const px = ax + t * dx, py = ay + t * dy;
+            const d = Math.hypot(lat - px, targetLng - py);
+            if (d < bestDist) {
+                bestDist = d;
+                const segLen = routeCumLengths[i] - routeCumLengths[i - 1];
+                bestLen = routeCumLengths[i - 1] + (t * segLen);
+            }
+        }
+        return Math.max(0, Math.min(1, bestLen / routeTotalLength));
+    }
+
+    function interpolateAtProgress(pts, progress) {
+        if (pts.length === 0) return { lat: 0, lng: 0, traveled: [], remaining: [] };
+        if (pts.length === 1 || routeTotalLength === 0) {
+            return { lat: pts[0][0], lng: pts[0][1], traveled: [pts[0]], remaining: [pts[0]] };
+        }
+        const p = Math.max(0, Math.min(1, progress));
+        const targetDist = p * routeTotalLength;
+
+        let segIdx = 0;
+        for (let i = 1; i < routeCumLengths.length; i++) {
+            if (targetDist <= routeCumLengths[i] || i === routeCumLengths.length - 1) {
+                segIdx = i - 1;
+                break;
+            }
+        }
+
+        const segStart = routeCumLengths[segIdx];
+        const segEnd = routeCumLengths[segIdx + 1];
+        const segSpan = segEnd - segStart;
+        const localT = segSpan > 0 ? (targetDist - segStart) / segSpan : 0;
+
+        const p1 = pts[segIdx];
+        const p2 = pts[segIdx + 1];
+        const lat = p1[0] + (p2[0] - p1[0]) * localT;
+        const lng = p1[1] + (p2[1] - p1[1]) * localT;
+        const curPt = [lat, lng];
+
+        const traveled = pts.slice(0, segIdx + 1).concat([curPt]);
+        const remaining = [curPt].concat(pts.slice(segIdx + 1));
+
+        return { lat, lng, traveled, remaining };
+    }
+
+    function normalizeLongitude(lng) {
+        let res = ((lng + 180) % 360 + 360) % 360 - 180;
+        return res === -180 ? 180 : res;
+    }
+
+    function getVehicleVisual(vehicleType) {
+        if (vehicleType === 'PESAWAT') return { icon: '✈️', color: '#D97706' };
+        if (vehicleType === 'TRUK') return { icon: '🚛', color: '#059669' };
+        return { icon: '🚢', color: '#881337' };
+    }
+
+    function updateShipmentLiveFrame() {
+        if (!shipmentMap || unwrappedAnimPts.length === 0) return;
+
+        const { lat, lng, traveled, remaining } = interpolateAtProgress(unwrappedAnimPts, currentProgress);
+        const normLng = normalizeLongitude(lng);
+
+        if (vehicleMarker) {
+            vehicleMarker.setLatLng([lat, lng]);
+            const pctStr = (currentProgress * 100).toFixed(1) + '%';
+            const popupHtml = `
+                <div style="font-family: inherit; font-size: 11px; min-width: 190px;">
+                    <strong style="font-size: 12px; color: #881337;">${getVehicleVisual(liveMeta.vehicle_type).icon} ${liveMeta.vehicle_name}</strong><br/>
+                    <span style="color: #475569;">Rute: <strong>${liveMeta.origin_city} &rarr; ${liveMeta.dest_city}</strong></span><br/>
+                    <span style="color: #059669; font-weight: bold;">Progres Transit: ${pctStr}</span><br/>
+                    <span style="color: #2563eb; font-family: monospace;">${lat.toFixed(4)}, ${normLng.toFixed(4)}</span><br/>
+                    <span style="color: #64748b;">Kecepatan: ${liveMeta.speed}</span>
+                </div>
+            `;
+            if (vehicleMarker.getPopup()) {
+                vehicleMarker.setPopupContent(popupHtml);
+            }
+        }
+
+        if (traveledPolyline) traveledPolyline.setLatLngs(traveled);
+        if (remainingPolyline) remainingPolyline.setLatLngs(remaining);
+
+        const pctText = (currentProgress * 100).toFixed(1) + '%';
+        const pctEl = document.getElementById('liveProgressPct');
+        const barEl = document.getElementById('liveProgressBar');
+        const coordsEl = document.getElementById('liveCoordsText');
+        if (pctEl) pctEl.textContent = pctText;
+        if (barEl) barEl.style.width = pctText;
+        if (coordsEl) coordsEl.textContent = `${lat.toFixed(4)}, ${normLng.toFixed(4)}`;
+
+        if (followVehicle && shipmentMap) {
+            shipmentMap.panTo([lat, lng], { animate: false });
+        }
+    }
+
+    function stepShipmentLive() {
+        if (!liveRunning || unwrappedAnimPts.length < 2 || liveMeta.current_status === 'CANCELLED') return;
+
+        if (pauseCounter > 0) {
+            pauseCounter--;
+            return;
+        }
+
+        const speedStep = liveMeta.vehicle_type === 'PESAWAT'
+            ? 0.0045
+            : (liveMeta.vehicle_type === 'TRUK' ? 0.0032 : 0.0024);
+
+        currentProgress += speedStep;
+
+        if (liveMeta.current_status === 'DELIVERED') {
+            if (currentProgress >= 1) {
+                currentProgress = 1;
+                updateShipmentLiveFrame();
+                pauseCounter = 10; // Pause ~1.2s at destination before replaying route
+                setTimeout(() => {
+                    if (liveRunning && currentProgress >= 1) currentProgress = 0;
+                }, 1100);
+                return;
+            }
+        } else {
+            const minLoopStart = Math.max(0.02, Math.min(baseProgress, 0.80));
+            if (currentProgress >= 0.985) {
+                currentProgress = minLoopStart;
+            }
+        }
+
+        updateShipmentLiveFrame();
+    }
+
+    function switchShipmentMapLayer(key) {
+        if (!shipmentMap || !shipmentBaseLayers[key]) return;
+        if (shipmentBaseLayers[currentShipmentLayerKey]) {
+            shipmentMap.removeLayer(shipmentBaseLayers[currentShipmentLayerKey]);
+        }
+        shipmentBaseLayers[key].addTo(shipmentMap);
+        currentShipmentLayerKey = key;
+
+        document.querySelectorAll('.s-layer-btn').forEach(btn => {
+            const active = btn.getAttribute('data-s-layer') === key;
+            btn.classList.toggle('bg-slate-800', active);
+            btn.classList.toggle('text-white', active);
+            btn.classList.toggle('text-slate-600', !active);
+        });
+    }
+
+    function focusShipmentVehicle() {
+        if (!shipmentMap || !vehicleMarker) return;
+        const ll = vehicleMarker.getLatLng();
+        shipmentMap.flyTo([ll.lat, ll.lng], Math.max(shipmentMap.getZoom(), 4.5), { duration: 0.7 });
+        vehicleMarker.openPopup();
+    }
+
+    function toggleShipmentFollow() {
+        followVehicle = !followVehicle;
+        const btn = document.getElementById('btnShipmentFollow');
+        if (!btn) return;
+        btn.classList.toggle('bg-blue-600', followVehicle);
+        btn.classList.toggle('text-white', followVehicle);
+        btn.classList.toggle('bg-slate-100', !followVehicle);
+        btn.classList.toggle('text-slate-700', !followVehicle);
+        btn.textContent = followVehicle ? '✓ Mengikuti' : 'Ikuti';
+        if (followVehicle) focusShipmentVehicle();
+    }
+
+    function toggleShipmentLive() {
+        liveRunning = !liveRunning;
+        const btn = document.getElementById('btnShipmentLiveToggle');
+        const badgeText = document.getElementById('shipmentLiveBadgeText');
+        if (btn) {
+            btn.classList.toggle('bg-emerald-600', liveRunning);
+            btn.classList.toggle('hover:bg-emerald-700', liveRunning);
+            btn.classList.toggle('bg-slate-700', !liveRunning);
+            btn.classList.toggle('hover:bg-slate-800', !liveRunning);
+            btn.textContent = liveRunning ? '⏸ Jeda Live' : '▶ Lanjut Live';
+        }
+        if (badgeText) {
+            if (!liveRunning) {
+                badgeText.textContent = 'JEDA';
+            } else if (liveMeta.current_status === 'DELIVERED') {
+                badgeText.textContent = 'LIVE REPLAY RUTE';
+            } else {
+                badgeText.textContent = 'LIVE BERGERAK';
+            }
+        }
+    }
+
+    async function pollSingleShipmentLive() {
+        try {
+            const res = await fetch(liveMeta.live_poll_url);
+            if (!res.ok) return;
+            const json = await res.json();
+            if (!json.fleet || json.fleet.length === 0) return;
+            const latest = json.fleet[0];
+            if (latest.current_status !== liveMeta.current_status) {
+                liveMeta.current_status = latest.current_status;
+                liveMeta.speed = latest.speed || liveMeta.speed;
+                const speedEl = document.getElementById('liveSpeedText');
+                if (speedEl) speedEl.textContent = liveMeta.speed;
+            }
+            if (typeof latest.current_lat === 'number' && typeof latest.current_lng === 'number' && unwrappedAnimPts.length > 1) {
+                const syncedProg = projectPointProgress(latest.current_lat, latest.current_lng, unwrappedAnimPts);
+                if (syncedProg > baseProgress + 0.02) {
+                    baseProgress = syncedProg;
+                    currentProgress = syncedProg;
+                }
+            }
+        } catch (e) {}
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         const points = @json($mapPoints);
+        const unwrapped = unwrapPoints(points);
 
         let center = [0, 100];
         let zoom = 3;
-
-        if (points.length > 0) {
-            center = [points[0].lat, points[0].lng];
+        if (unwrapped.length > 0) {
+            center = unwrapped[0];
         }
 
-        const map = L.map('map').setView(center, zoom);
+        shipmentMap = L.map('map', {
+            worldCopyJump: true,
+            zoomSnap: 0.25
+        }).setView(center, zoom);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 18,
-            attribution: '&copy; Kontributor <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        }).addTo(map);
+        shipmentBaseLayers = {
+            osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 18,
+                attribution: '&copy; Kontributor <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }),
+            light: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            }),
+            satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 18,
+                attribution: '&copy; Esri World Imagery'
+            })
+        };
+        shipmentBaseLayers.osm.addTo(shipmentMap);
 
         if (points.length > 0) {
-            const latlngs = [];
-
-            points.forEach((pt, index) => {
-                const latlng = [pt.lat, pt.lng];
-                latlngs.push(latlng);
-
+            unwrapped.forEach((latlng, index) => {
+                const pt = points[index];
                 let markerColor = '#3b82f6';
                 if (pt.type === 'origin') markerColor = '#10b981';
                 if (pt.type === 'destination') markerColor = '#ef4444';
                 if (pt.type === 'exception') markerColor = '#f59e0b';
 
                 const markerHtml = `
-                    <div style="background-color: ${markerColor}; width: 18px; height: 18px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 8px rgba(0,0,0,0.4);"></div>
+                    <div style="background-color: ${markerColor}; width: 16px; height: 16px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 8px rgba(0,0,0,0.45);"></div>
                 `;
 
                 const customIcon = L.divIcon({
                     html: markerHtml,
                     className: 'custom-map-pin',
-                    iconSize: [18, 18],
-                    iconAnchor: [9, 9]
+                    iconSize: [16, 16],
+                    iconAnchor: [8, 8]
                 });
 
-                const marker = L.marker(latlng, { icon: customIcon }).addTo(map);
+                const marker = L.marker(latlng, { icon: customIcon }).addTo(shipmentMap);
                 marker.bindPopup(`
                     <div style="font-family: inherit; font-size: 11px;">
                         <strong style="font-size: 12px; color: #0f172a;">${pt.name}</strong><br/>
@@ -575,15 +910,82 @@
                 `);
             });
 
-            const polyline = L.polyline(latlngs, {
-                color: '#2563eb',
+            unwrappedAnimPts = dedupePolylinePoints(unwrapped);
+            computeRouteMetrics(unwrappedAnimPts);
+
+            // Determine initial progress along route
+            if (liveMeta.current_status === 'DELIVERED') {
+                baseProgress = 0;
+                currentProgress = 0;
+                const badgeText = document.getElementById('shipmentLiveBadgeText');
+                if (badgeText) badgeText.textContent = 'LIVE REPLAY RUTE';
+            } else if (liveMeta.current_status === 'CANCELLED') {
+                baseProgress = 0;
+                currentProgress = 0;
+                liveRunning = false;
+                const badgeText = document.getElementById('shipmentLiveBadgeText');
+                if (badgeText) badgeText.textContent = 'DIBATALKAN';
+            } else {
+                const waypointPts = points.filter(p => p.type === 'waypoint' || p.type === 'exception');
+                if (liveMeta.latest_gps_lat !== null && liveMeta.latest_gps_lng !== null) {
+                    baseProgress = projectPointProgress(liveMeta.latest_gps_lat, liveMeta.latest_gps_lng, unwrappedAnimPts);
+                } else if (waypointPts.length > 0) {
+                    const lastWp = waypointPts[waypointPts.length - 1];
+                    baseProgress = projectPointProgress(lastWp.lat, lastWp.lng, unwrappedAnimPts);
+                }
+                if (baseProgress < 0.05 && (liveMeta.current_status === 'IN_TRANSIT' || liveMeta.current_status === 'PICKED_UP')) {
+                    baseProgress = liveMeta.current_status === 'IN_TRANSIT' ? 0.25 : 0.12;
+                }
+                currentProgress = baseProgress;
+            }
+
+            traveledPolyline = L.polyline([], {
+                color: '#BE123C',
+                weight: 4,
+                opacity: 0.9,
+                lineJoin: 'round'
+            }).addTo(shipmentMap);
+
+            remainingPolyline = L.polyline(unwrappedAnimPts, {
+                color: '#2563EB',
                 weight: 3,
-                opacity: 0.8,
+                opacity: 0.75,
                 dashArray: '6, 8',
                 lineJoin: 'round'
-            }).addTo(map);
+            }).addTo(shipmentMap);
 
-            map.fitBounds(polyline.getBounds(), { padding: [50, 50] });
+            // Live Moving Vehicle Marker
+            const visual = getVehicleVisual(liveMeta.vehicle_type);
+            const vehicleHtml = `
+                <div style="position: relative; width: 38px; height: 38px;">
+                    <div style="position: absolute; top: -6px; left: -6px; width: 50px; height: 50px; border-radius: 50%; background-color: rgba(16, 185, 129, 0.28); animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
+                    <div style="width: 38px; height: 38px; border-radius: 50%; background-color: ${visual.color}; border: 3px solid #FFFFFF; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer;">
+                        ${visual.icon}
+                    </div>
+                </div>
+            `;
+            const vehicleIcon = L.divIcon({
+                html: vehicleHtml,
+                className: 'shipment-live-vehicle-marker',
+                iconSize: [38, 38],
+                iconAnchor: [19, 19],
+                popupAnchor: [0, -20]
+            });
+
+            const startCoord = unwrappedAnimPts[0];
+            vehicleMarker = L.marker(startCoord, { icon: vehicleIcon, zIndexOffset: 1000 }).addTo(shipmentMap);
+            vehicleMarker.bindPopup('Memuat telemetri...');
+            vehicleMarker.bindTooltip(`${visual.icon} ${liveMeta.vehicle_name}`, { direction: 'top', offset: [0, -18] });
+
+            const fullBounds = L.latLngBounds(unwrapped);
+            shipmentMap.fitBounds(fullBounds, { padding: [55, 55] });
+
+            updateShipmentLiveFrame();
+
+            if (liveRunning && unwrappedAnimPts.length >= 2) {
+                liveTimer = setInterval(stepShipmentLive, 120);
+                livePollTimer = setInterval(pollSingleShipmentLive, 5000);
+            }
         }
     });
 </script>

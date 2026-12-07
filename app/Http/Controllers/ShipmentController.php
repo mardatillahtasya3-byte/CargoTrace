@@ -169,7 +169,41 @@ class ShipmentController extends Controller
         $aiPrediction = $this->aiPredictor->predict($shipment, $weather);
         $allLocations = Location::orderBy('name')->get();
 
-        return view('shipments.show', compact('shipment', 'mapPoints', 'weather', 'aiPrediction', 'allLocations'));
+        $serviceType = $shipment->carrier?->service_type ?? 'OCEAN';
+        $vehicleType = match ($serviceType) {
+            'AIR' => 'PESAWAT',
+            'GROUND' => 'TRUK',
+            default => 'KAPAL',
+        };
+        $vehicleName = match ($serviceType) {
+            'AIR' => 'Air Cargo ' . ($shipment->carrier?->code ?? 'FL') . '-' . substr($shipment->shipment_number, -3),
+            'GROUND' => 'Express Truck ' . ($shipment->carrier?->code ?? 'TR') . '-' . substr($shipment->shipment_number, -3),
+            default => 'MV ' . ($shipment->carrier?->name ?? 'Cargo') . ' Pioneer ' . substr($shipment->shipment_number, -3),
+        };
+        $liveSpeed = match ($serviceType) {
+            'AIR' => '480 knots (890 km/j)',
+            'GROUND' => '65 km/j',
+            default => '18.4 knots (34 km/j)',
+        };
+        $latestGps = $shipment->gpsTelemetryLogs->first();
+
+        $liveMapMeta = [
+            'shipment_id' => $shipment->id,
+            'shipment_number' => $shipment->shipment_number,
+            'service_type' => $serviceType,
+            'vehicle_type' => $vehicleType,
+            'vehicle_name' => $vehicleName,
+            'current_status' => $shipment->current_status,
+            'origin_city' => $shipment->origin?->city ?? 'Asal',
+            'dest_city' => $shipment->destination?->city ?? 'Tujuan',
+            'speed' => $liveSpeed,
+            'current_location_name' => $latestEventWithCoords?->location_name ?? $shipment->origin?->name ?? 'Dalam Rute',
+            'latest_gps_lat' => $latestGps ? (float) $latestGps->latitude : null,
+            'latest_gps_lng' => $latestGps ? (float) $latestGps->longitude : null,
+            'live_poll_url' => route('api.fleet.live', ['shipment_id' => $shipment->id]),
+        ];
+
+        return view('shipments.show', compact('shipment', 'mapPoints', 'weather', 'aiPrediction', 'allLocations', 'liveMapMeta'));
     }
 
     public function edit(Shipment $shipment): View

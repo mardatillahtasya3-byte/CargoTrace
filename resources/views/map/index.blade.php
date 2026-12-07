@@ -276,7 +276,7 @@
                         <strong id="cardRoute" class="text-xs font-bold text-white mt-0.5 block">-</strong>
                     </div>
                     <div class="bg-[#4C0519]/70 rounded-xl p-3 border border-rose-900/60">
-                        <span class="text-[10px] text-rose-300 block">Status ETA & Delay</span>
+                        <span class="text-[10px] text-rose-300 block">Status ETA &amp; Progres</span>
                         <strong id="cardEta" class="text-xs font-bold text-emerald-300 mt-0.5 block">-</strong>
                     </div>
                 </div>
@@ -375,6 +375,7 @@
     let focusRequestToken = 0;
 
     document.addEventListener('DOMContentLoaded', function () {
+        prepareFleetRoutes();
         initMap();
         renderFullscreenDrawerList();
         showFullWorld(false);
@@ -382,6 +383,8 @@
             selectVesselInfoOnly(fleetData[0].id, false);
         }
         setupKeyboardControls();
+        // Auto-start live movement on all active vehicles immediately
+        setSimulationState(true);
         setInterval(pollLiveCoordinates, 5000);
     });
 
@@ -821,10 +824,11 @@
         }
 
         document.getElementById('cardVesselTitle').textContent = `${item.vehicle_name} (${item.shipment_number})`;
-        document.getElementById('cardCoords').textContent = `${item.current_lat.toFixed(4)}, ${item.current_lng.toFixed(4)}`;
+        document.getElementById('cardCoords').textContent = `${item.current_lat.toFixed(4)}, ${normalizeLng(item.current_lng).toFixed(4)}`;
         document.getElementById('cardSpeed').textContent = item.speed;
         document.getElementById('cardRoute').textContent = `${item.origin_city} → ${item.dest_city}`;
-        document.getElementById('cardEta').textContent = `${item.delay_status === 'DELAYED' ? 'Terlambat +' + item.delay_hours + ' Jam' : 'Tepat Waktu'}`;
+        const progPct = typeof item.progress === 'number' ? ` • ${(item.progress * 100).toFixed(1)}%` : '';
+        document.getElementById('cardEta').textContent = `${item.delay_status === 'DELAYED' ? 'Terlambat +' + item.delay_hours + ' Jam' : 'Tepat Waktu'}${progPct}`;
 
         const detailLink = document.getElementById('cardDetailLink');
         if (detailLink) {
@@ -1015,40 +1019,178 @@
         });
     }
 
-    function toggleSimulation() {
-        simulationActive = !simulationActive;
+    function prepareFleetRoutes() {
+        fleetData.forEach(item => {
+            item.routePoints = [];
+            item.cumLengths = [0];
+            item.totalLength = 0;
+            item.baseProgress = 0.05;
+            item.progress = 0.05;
+
+            if (!item.waypoints || item.waypoints.length === 0) return;
+
+            const unwrapped = [];
+            let prevLng = item.waypoints[0].lng;
+            unwrapped.push([item.waypoints[0].lat, prevLng]);
+
+            for (let i = 1; i < item.waypoints.length; i++) {
+                let lng = item.waypoints[i].lng;
+                while (lng - prevLng > 180) lng -= 360;
+                while (lng - prevLng < -180) lng += 360;
+                const prev = unwrapped[unwrapped.length - 1];
+                if (Math.hypot(item.waypoints[i].lat - prev[0], lng - prev[1]) > 0.0005) {
+                    unwrapped.push([item.waypoints[i].lat, lng]);
+                }
+                prevLng = lng;
+            }
+
+            item.routePoints = unwrapped;
+            let total = 0;
+            const cums = [0];
+            for (let i = 1; i < unwrapped.length; i++) {
+                total += Math.hypot(unwrapped[i][0] - unwrapped[i - 1][0], unwrapped[i][1] - unwrapped[i - 1][1]);
+                cums.push(total);
+            }
+            item.cumLengths = cums;
+            item.totalLength = total;
+
+            if (unwrapped.length >= 2 && total > 0) {
+                if (item.current_status === 'DELIVERED') {
+                    item.baseProgress = 0;
+                    item.progress = (item.id % 5) * 0.15;
+                } else {
+                    const projected = projectItemProgress(item, item.current_lat, item.current_lng);
+                    item.baseProgress = projected > 0.05
+                        ? projected
+                        : (item.current_status === 'IN_TRANSIT' ? 0.22 : (item.current_status === 'PICKED_UP' ? 0.10 : 0.02));
+                    item.progress = item.baseProgress;
+                }
+                const pt = interpolateItemAtProgress(item, item.progress);
+                item.current_lat = pt.lat;
+                item.current_lng = normalizeLng(pt.lng);
+            }
+        });
+    }
+
+    function projectItemProgress(item, lat, lng) {
+        const pts = item.routePoints;
+        if (!pts || pts.length < 2 || item.totalLength === 0) return 0;
+        const avgLng = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+        let targetLng = lng;
+        while (targetLng - avgLng > 180) targetLng -= 360;
+        while (targetLng - avgLng < -180) targetLng += 360;
+
+        let bestDist = Infinity;
+        let bestLen = 0;
+        for (let i = 1; i < pts.length; i++) {
+            const ax = pts[i - 1][0], ay = pts[i - 1][1];
+            const bx = pts[i][0], by = pts[i][1];
+            const dx = bx - ax, dy = by - ay;
+            const lenSq = dx * dx + dy * dy;
+            let t = lenSq > 0 ? ((lat - ax) * dx + (targetLng - ay) * dy) / lenSq : 0;
+            t = Math.max(0, Math.min(1, t));
+            const px = ax + t * dx, py = ay + t * dy;
+            const d = Math.hypot(lat - px, targetLng - py);
+            if (d < bestDist) {
+                bestDist = d;
+                const segLen = item.cumLengths[i] - item.cumLengths[i - 1];
+                bestLen = item.cumLengths[i - 1] + (t * segLen);
+            }
+        }
+        return Math.max(0, Math.min(1, bestLen / item.totalLength));
+    }
+
+    function interpolateItemAtProgress(item, progress) {
+        const pts = item.routePoints;
+        if (!pts || pts.length === 0) return { lat: item.current_lat, lng: item.current_lng };
+        if (pts.length === 1 || item.totalLength === 0) return { lat: pts[0][0], lng: pts[0][1] };
+
+        const p = Math.max(0, Math.min(1, progress));
+        const targetDist = p * item.totalLength;
+        let segIdx = 0;
+        for (let i = 1; i < item.cumLengths.length; i++) {
+            if (targetDist <= item.cumLengths[i] || i === item.cumLengths.length - 1) {
+                segIdx = i - 1;
+                break;
+            }
+        }
+        const segStart = item.cumLengths[segIdx];
+        const segSpan = item.cumLengths[segIdx + 1] - segStart;
+        const localT = segSpan > 0 ? (targetDist - segStart) / segSpan : 0;
+        const p1 = pts[segIdx], p2 = pts[segIdx + 1];
+        return {
+            lat: p1[0] + (p2[0] - p1[0]) * localT,
+            lng: p1[1] + (p2[1] - p1[1]) * localT
+        };
+    }
+
+    function stepFleetSimulation() {
+        if (!map) return;
+        const centerLng = map.getCenter().lng;
+
+        fleetData.forEach(item => {
+            if (item.current_status === 'CANCELLED' || !item.routePoints || item.routePoints.length < 2) return;
+
+            const step = item.vehicle_type === 'PESAWAT'
+                ? 0.0040
+                : (item.vehicle_type === 'TRUK' ? 0.0028 : 0.0018);
+
+            item.progress += step;
+            if (item.progress >= 0.99) {
+                item.progress = item.current_status === 'DELIVERED'
+                    ? 0
+                    : Math.max(0.02, Math.min(item.baseProgress, 0.80));
+            }
+
+            const pos = interpolateItemAtProgress(item, item.progress);
+            item.current_lat = pos.lat;
+            item.current_lng = normalizeLng(pos.lng);
+
+            let displayLng = item.current_lng;
+            while (displayLng - centerLng > 180) displayLng -= 360;
+            while (displayLng - centerLng < -180) displayLng += 360;
+
+            if (markers[item.id]) {
+                markers[item.id].setLatLng([item.current_lat, displayLng]);
+            }
+
+            if (selectedVesselId === item.id) {
+                document.getElementById('cardCoords').textContent = `${item.current_lat.toFixed(4)}, ${item.current_lng.toFixed(4)}`;
+                document.getElementById('cardEta').textContent = `${item.delay_status === 'DELAYED' ? 'Terlambat +' + item.delay_hours + ' Jam' : 'Tepat Waktu'} • ${(item.progress * 100).toFixed(1)}%`;
+                if (followSelected) {
+                    map.panTo([item.current_lat, displayLng], { animate: false });
+                }
+            }
+        });
+    }
+
+    function setSimulationState(active) {
+        simulationActive = active;
         const btn = document.getElementById('btnToggleSim');
         const label = document.getElementById('labelSim');
         const icon = document.getElementById('iconPlay');
 
+        if (simInterval) {
+            clearInterval(simInterval);
+            simInterval = null;
+        }
+
         if (simulationActive) {
             btn.classList.remove('bg-[#881337]', 'hover:bg-[#9F1239]');
             btn.classList.add('bg-emerald-700', 'hover:bg-emerald-800');
-            label.textContent = 'Simulasi Berjalan (Jeda)';
+            label.textContent = 'Live Berjalan (Jeda)';
             icon.innerHTML = '<path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/>';
-
-            simInterval = setInterval(() => {
-                fleetData.forEach(item => {
-                    if (item.current_status === 'IN_TRANSIT') {
-                        item.current_lat += (Math.random() - 0.48) * 0.05;
-                        item.current_lng += (Math.random() * 0.08) + 0.02;
-                        if (markers[item.id]) markers[item.id].setLatLng([item.current_lat, item.current_lng]);
-                        if (selectedVesselId === item.id) {
-                            document.getElementById('cardCoords').textContent = `${item.current_lat.toFixed(4)}, ${item.current_lng.toFixed(4)}`;
-                            if (followSelected && map) {
-                                map.panTo([item.current_lat, item.current_lng], { animate: true });
-                            }
-                        }
-                    }
-                });
-            }, 1500);
+            simInterval = setInterval(stepFleetSimulation, 150);
         } else {
             btn.classList.remove('bg-emerald-700', 'hover:bg-emerald-800');
             btn.classList.add('bg-[#881337]', 'hover:bg-[#9F1239]');
-            label.textContent = 'Mulai Simulasi Real-Time';
+            label.textContent = 'Mulai Live Real-Time';
             icon.innerHTML = '<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/>';
-            clearInterval(simInterval);
         }
+    }
+
+    function toggleSimulation() {
+        setSimulationState(!simulationActive);
     }
 
     async function sendSimulatedGpsPing() {
@@ -1067,8 +1209,13 @@
                 if (localItem && markers[localItem.id]) {
                     localItem.current_lat = parseFloat(ping.latitude);
                     localItem.current_lng = parseFloat(ping.longitude);
+                    if (localItem.routePoints && localItem.routePoints.length >= 2) {
+                        localItem.baseProgress = projectItemProgress(localItem, localItem.current_lat, localItem.current_lng);
+                        localItem.progress = localItem.baseProgress;
+                    }
                     markers[localItem.id].setLatLng([localItem.current_lat, localItem.current_lng]);
-                    document.getElementById('cardCoords').textContent = `${localItem.current_lat.toFixed(4)}, ${localItem.current_lng.toFixed(4)}`;
+                    syncMarkerWorldCopies();
+                    document.getElementById('cardCoords').textContent = `${localItem.current_lat.toFixed(4)}, ${normalizeLng(localItem.current_lng).toFixed(4)}`;
                     focusVessel(selectedVesselId);
                 }
                 showToast(`✓ GPS IoT Ping (${ping.device_id}) tercatat!`);
@@ -1079,7 +1226,6 @@
     }
 
     async function pollLiveCoordinates() {
-        if (simulationActive) return;
         try {
             const response = await fetch('/api/fleet/live-positions');
             if (response.ok) {
@@ -1087,12 +1233,26 @@
                 if (data.fleet) {
                     data.fleet.forEach(liveItem => {
                         const localItem = fleetData.find(f => f.id === liveItem.id);
-                        if (localItem && markers[localItem.id]) {
+                        if (!localItem || !markers[localItem.id]) return;
+
+                        const statusChanged = localItem.current_status !== liveItem.current_status;
+                        const eventsChanged = typeof localItem.events_count === 'number' && localItem.events_count !== liveItem.events_count;
+                        localItem.current_status = liveItem.current_status;
+                        localItem.speed = liveItem.speed || localItem.speed;
+                        localItem.events_count = liveItem.events_count;
+
+                        if (!simulationActive || statusChanged || eventsChanged) {
                             localItem.current_lat = liveItem.current_lat;
                             localItem.current_lng = liveItem.current_lng;
+                            if (localItem.routePoints && localItem.routePoints.length >= 2) {
+                                localItem.baseProgress = projectItemProgress(localItem, liveItem.current_lat, liveItem.current_lng);
+                                localItem.progress = localItem.baseProgress;
+                            }
                             markers[localItem.id].setLatLng([liveItem.current_lat, liveItem.current_lng]);
+                            syncMarkerWorldCopies();
                             if (selectedVesselId === localItem.id) {
-                                document.getElementById('cardCoords').textContent = `${liveItem.current_lat.toFixed(4)}, ${liveItem.current_lng.toFixed(4)}`;
+                                document.getElementById('cardCoords').textContent = `${liveItem.current_lat.toFixed(4)}, ${normalizeLng(liveItem.current_lng).toFixed(4)}`;
+                                document.getElementById('cardSpeed').textContent = localItem.speed;
                                 if (followSelected && map) {
                                     map.panTo([liveItem.current_lat, liveItem.current_lng], { animate: true });
                                 }

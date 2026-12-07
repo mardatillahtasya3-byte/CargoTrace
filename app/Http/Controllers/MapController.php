@@ -26,7 +26,7 @@ class MapController extends Controller
         // Get active shipments (in transit, picked up, booked, delivered)
         $shipments = Shipment::query()
             ->forUser($user)
-            ->with(['customer', 'carrier', 'origin', 'destination', 'trackingEvents', 'openExceptions'])
+            ->with(['customer', 'carrier', 'origin', 'destination', 'trackingEvents', 'gpsTelemetryLogs', 'openExceptions'])
             ->latest('id')
             ->get();
 
@@ -36,10 +36,16 @@ class MapController extends Controller
         // Prepare fleet data formatted for the interactive map
         $fleetData = $shipments->map(function ($s) {
             $latestEvent = $s->trackingEvents->whereNotNull('latitude')->last();
-            
-            // Current position: either latest tracking event with coords, or origin coords, or midway
-            $currentLat = $latestEvent?->latitude ?? $s->origin?->latitude ?? 0;
-            $currentLng = $latestEvent?->longitude ?? $s->origin?->longitude ?? 0;
+            $latestGps = $s->gpsTelemetryLogs->first();
+            $useGps = $latestGps && (! $latestEvent || $latestGps->recorded_at?->gt($latestEvent->event_time));
+
+            // Current position: latest GPS ping or latest tracking event with coords, or origin coords
+            $currentLat = $useGps
+                ? $latestGps->latitude
+                : ($latestEvent?->latitude ?? $s->origin?->latitude ?? 0);
+            $currentLng = $useGps
+                ? $latestGps->longitude
+                : ($latestEvent?->longitude ?? $s->origin?->longitude ?? 0);
 
             // Determine vehicle type and icon
             $serviceType = $s->carrier?->service_type ?? 'OCEAN';
@@ -121,6 +127,7 @@ class MapController extends Controller
                 'current_location_name' => $latestEvent?->location_name ?? $s->origin?->name ?? 'Posisi Terkini',
                 'speed' => $speed,
                 'waypoints' => $waypoints,
+                'events_count' => $s->trackingEvents->count(),
                 'open_exceptions_count' => $s->openExceptions->count(),
             ];
         });
