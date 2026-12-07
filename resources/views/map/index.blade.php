@@ -14,7 +14,7 @@
                 <span class="text-xs text-[#8A6846]">&bull; Drag, scroll, panah, atau keyboard (+/&minus;, F, R) untuk kontrol cepat</span>
             </div>
             <h1 class="text-2xl font-black text-[#881337] tracking-tight mt-1">Peta Monitoring Transportasi & Armada Global</h1>
-            <p class="text-xs text-[#7F5E3D] mt-0.5">Pantau posisi kapal laut, pesawat kargo, rute Group A/B/C, ganti layer peta, dan kontrol navigasi dengan mudah.</p>
+            <p class="text-xs text-[#7F5E3D] mt-0.5">Pantau posisi kapal laut, pesawat kargo, rute pengiriman, ganti layer peta, dan kontrol navigasi dengan mudah.</p>
         </div>
 
         <!-- Kontrol Simulasi & Tombol Aksi -->
@@ -112,15 +112,6 @@
                         <button type="button" onclick="resetGlobalView()" title="Tampilan Dunia Penuh"
                             class="px-2.5 py-1 bg-[#FDFBF7] hover:bg-[#EBDCC9] text-[#5F462D] border border-[#DEC5A8] rounded-lg text-[11px] font-bold transition">
                             Global
-                        </button>
-                        <button type="button" onclick="zoomToRegion('A')" title="Fokus Asia - Eropa" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-[#881337] border border-rose-200 rounded-lg text-[10px] font-bold transition">
-                            Grup A
-                        </button>
-                        <button type="button" onclick="zoomToRegion('B')" title="Fokus Pasifik - Amerika" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-lg text-[10px] font-bold transition">
-                            Grup B
-                        </button>
-                        <button type="button" onclick="zoomToRegion('C')" title="Fokus Asia - Australia" class="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-lg text-[10px] font-bold transition">
-                            Grup C
                         </button>
                         <button type="button" id="btnFullscreenMap" onclick="toggleFullscreenMap()" title="Mode Layar Penuh (F)"
                             class="inline-flex items-center space-x-1 px-2.5 py-1 bg-[#4C0519] hover:bg-[#881337] text-[#FDFBF7] rounded-lg text-[11px] font-bold transition shadow-sm">
@@ -596,18 +587,6 @@
             map.fitBounds(bounds.pad(0.25), { maxZoom: 6, animate: animate });
         } else {
             resetGlobalView();
-        }
-    }
-
-    function zoomToRegion(group) {
-        if (!map) return;
-        map.closePopup();
-        if (group === 'A') {
-            map.flyTo([26.0, 55.0], 3.25, { duration: 0.8 }); // Asia - Europe
-        } else if (group === 'B') {
-            map.flyTo([28.0, 195.0], 2.75, { duration: 0.8 }); // Trans-Pacific: Asia - North America
-        } else if (group === 'C') {
-            map.flyTo([-16.0, 128.0], 3.75, { duration: 0.8 }); // SE Asia - Australia
         }
     }
 

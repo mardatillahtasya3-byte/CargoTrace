@@ -108,7 +108,7 @@
                 </div>
 
                 <button type="submit" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#9F1239] to-[#BE123C] hover:from-[#881337] hover:to-[#9F1239] text-[#FDFBF7] font-bold text-sm shadow-lg shadow-[#881337]/40 transition transform active:scale-[0.99]">
-                    Masuk ke Sistem
+                    Login
                 </button>
             </form>
 

@@ -106,7 +106,7 @@
 
             <div class="mt-6 pt-5 border-t border-[#EBDCC9] text-center text-xs text-[#8A6846]">
                 Sudah memiliki akun? 
-                <a href="{{ route('login') }}" class="font-bold text-[#9F1239] hover:text-[#881337] hover:underline">Masuk ke Sistem</a>
+                <a href="{{ route('login') }}" class="font-bold text-[#9F1239] hover:text-[#881337] hover:underline">Login</a>
             </div>
         </div>
 
