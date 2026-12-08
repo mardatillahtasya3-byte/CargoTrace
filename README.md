@@ -3,7 +3,7 @@
 [![Laravel Version](https://img.shields.io/badge/Laravel-12.x-red.svg)](https://laravel.com)
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-blue.svg)](https://php.net)
 [![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20SQLite-orange.svg)](https://www.mysql.com/)
-[![Tests](https://img.shields.io/badge/Tests-38%20Passed%20%28100%25%29-emerald.svg)](tests)
+[![Tests](https://img.shields.io/badge/Tests-40%20Passed%20%28100%25%29-emerald.svg)](tests)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Railway-purple.svg)](https://cargotrace-production-74561381.up.railway.app)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -309,7 +309,7 @@ Sign in on `/login` using email and password credentials via the **Login** butto
 
 ## 8. Automated Test Suite
 
-CargoTrace includes **38 automated feature and unit tests** with **150 assertions** covering authentication, state machine transitions, delay math, authorization barriers, separated customer/user management, live tracking maps, UAS assessment checklist rules, and REST APIs.
+CargoTrace includes **40 automated feature and unit tests** with **171 assertions** covering authentication, state machine transitions, delay math, authorization barriers, separated customer/user management, live tracking maps, UAS assessment checklist rules, and REST APIs.
 
 ### Running the Tests:
 ```bash
@@ -372,9 +372,10 @@ php artisan test
   ✓ dashboard uses actual database records
   ✓ external weather and geocoding api endpoints return structured json
   ✓ cargotrace seeder populates demo accounts and shipments
+  ✓ authenticated user can switch demo roles via navbar switcher
+  ✓ shipment detail displays current location and exception severity
 
-  Tests:    38 passed (150 assertions)
-  Duration: 3.97s
+  Tests:    40 passed (171 assertions)
 ```
 
 ---
@@ -551,7 +552,7 @@ Sistem membandingkan waktu perkiraan tiba terbaru (*Estimated Arrival / ETA*) de
   ```powershell
   php artisan serve
   ```
-- **Menjalankan Pengujian Otomatis (38 Test):**
+- **Menjalankan Pengujian Otomatis (40 Test):**
   ```powershell
   php artisan test
   ```

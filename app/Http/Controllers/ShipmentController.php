@@ -197,7 +197,7 @@ class ShipmentController extends Controller
             'origin_city' => $shipment->origin?->city ?? 'Asal',
             'dest_city' => $shipment->destination?->city ?? 'Tujuan',
             'speed' => $liveSpeed,
-            'current_location_name' => $latestEventWithCoords?->location_name ?? $shipment->origin?->name ?? 'Dalam Rute',
+            'current_location_name' => $shipment->trackingEvents->last()?->location_name ?? $shipment->origin?->name ?? 'Dalam Rute',
             'latest_gps_lat' => $latestGps ? (float) $latestGps->latitude : null,
             'latest_gps_lng' => $latestGps ? (float) $latestGps->longitude : null,
             'live_poll_url' => route('api.fleet.live', ['shipment_id' => $shipment->id]),

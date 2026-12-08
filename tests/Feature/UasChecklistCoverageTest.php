@@ -184,4 +184,62 @@ class UasChecklistCoverageTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'customer@acme.com', 'role' => 'customer']);
         $this->assertDatabaseHas('shipments', ['shipment_number' => 'CT-2026-00101']);
     }
+
+    public function test_authenticated_user_can_switch_demo_roles_via_navbar_switcher(): void
+    {
+        $this->seed(CargoTraceSeeder::class);
+        $admin = User::where('email', 'admin@cargotrace.com')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/login/demo/operator')
+            ->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs(User::where('email', 'operator@cargotrace.com')->firstOrFail());
+
+        $this->get('/login/demo/customer')
+            ->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs(User::where('email', 'customer@acme.com')->firstOrFail());
+
+        $this->get('/login/demo/admin')
+            ->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($admin);
+    }
+
+    public function test_shipment_detail_displays_current_location_and_exception_severity(): void
+    {
+        $shipment = Shipment::create([
+            'shipment_number' => 'CT-UI-001',
+            'customer_id' => $this->customer->id,
+            'carrier_id' => $this->carrier->id,
+            'origin_location_id' => $this->origin->id,
+            'destination_location_id' => $this->destination->id,
+            'total_weight_kg' => 1500,
+            'expected_departure' => now()->subDays(2),
+            'expected_arrival' => now()->addDays(5),
+            'current_status' => 'PICKED_UP',
+        ]);
+
+        app(TrackingService::class)->addTrackingEvent($shipment, [
+            'status' => 'IN_TRANSIT',
+            'location_name' => 'Port of Singapore Hub',
+            'latitude' => 1.2644,
+            'longitude' => 103.8400,
+            'event_time' => now()->subHour(),
+            'description' => 'Transit milestone',
+        ], $this->operator);
+
+        app(ExceptionService::class)->logException($shipment->fresh(), [
+            'exception_type' => 'CUSTOMS_HOLD',
+            'severity' => 'HIGH',
+            'description' => 'Container inspection pending',
+            'additional_delay_hours' => 10,
+        ], $this->operator);
+
+        $response = $this->actingAs($this->operator)->get(route('shipments.show', $shipment));
+        $response->assertStatus(200)
+            ->assertSee('Lokasi Terkini:')
+            ->assertSee('Port of Singapore Hub')
+            ->assertSee('CUSTOMS_HOLD')
+            ->assertSee('HIGH')
+            ->assertSee('TERBUKA');
+    }
 }

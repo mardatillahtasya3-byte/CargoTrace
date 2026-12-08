@@ -55,6 +55,10 @@
                     Operator: <strong>{{ $shipment->carrier?->name }} ({{ $shipment->carrier?->service_type }})</strong> &bull;
                     Jenis Kargo: <strong>{{ $shipment->cargo_type }} ({{ number_format($shipment->total_weight_kg) }} kg)</strong>
                 </p>
+                <p class="text-xs text-slate-600 mt-1">
+                    Rute: <strong>{{ $shipment->origin?->city ?? '-' }} &rarr; {{ $shipment->destination?->city ?? '-' }}</strong> &bull;
+                    Lokasi Terkini: <strong class="text-blue-700">{{ $liveMapMeta['current_location_name'] }}</strong>
+                </p>
             </div>
 
             <!-- Tombol Aksi Khusus Operator & Administrator -->
@@ -312,13 +316,25 @@
                 <div class="space-y-3">
                     @forelse($shipment->exceptions as $exc)
                         <div class="p-3.5 rounded-xl border {{ $exc->isResolved() ? 'bg-slate-50 border-slate-200' : 'bg-red-50/60 border-red-200' }}">
-                            <div class="flex items-center justify-between mb-1">
+                            <div class="flex items-center justify-between gap-2 mb-1">
                                 <span class="text-xs font-black {{ $exc->isResolved() ? 'text-slate-700' : 'text-red-700' }}">
                                     {{ $exc->exception_type }}
                                 </span>
-                                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded {{ $exc->isResolved() ? 'bg-emerald-100 text-emerald-800' : 'bg-red-200 text-red-800' }}">
-                                    {{ $exc->status === 'OPEN' ? 'TERBUKA' : ($exc->status === 'INVESTIGATING' ? 'INVESTIGASI' : 'SELESAI') }}
-                                </span>
+                                <div class="flex items-center gap-1">
+                                    @php
+                                        $sevClasses = [
+                                            'HIGH' => 'bg-rose-600 text-white',
+                                            'MEDIUM' => 'bg-amber-200 text-amber-900',
+                                            'LOW' => 'bg-sky-100 text-sky-800',
+                                        ];
+                                    @endphp
+                                    <span class="text-[9px] font-bold px-1.5 py-0.5 rounded {{ $sevClasses[$exc->severity] ?? 'bg-slate-200 text-slate-700' }}">
+                                        {{ $exc->severity }}
+                                    </span>
+                                    <span class="text-[9px] font-bold px-1.5 py-0.5 rounded {{ $exc->isResolved() ? 'bg-emerald-100 text-emerald-800' : 'bg-red-200 text-red-800' }}">
+                                        {{ $exc->status === 'OPEN' ? 'TERBUKA' : ($exc->status === 'INVESTIGATING' ? 'INVESTIGASI' : 'SELESAI') }}
+                                    </span>
+                                </div>
                             </div>
                             <p class="text-xs text-slate-600 mb-1.5">{{ $exc->description }}</p>
                             <div class="text-[10px] text-slate-400">
