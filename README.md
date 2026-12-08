@@ -3,10 +3,14 @@
 [![Laravel Version](https://img.shields.io/badge/Laravel-12.x-red.svg)](https://laravel.com)
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B-blue.svg)](https://php.net)
 [![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20SQLite-orange.svg)](https://www.mysql.com/)
-[![Tests](https://img.shields.io/badge/Tests-32%20Passed%20%28100%25%29-emerald.svg)](tests)
+[![Tests](https://img.shields.io/badge/Tests-38%20Passed%20%28100%25%29-emerald.svg)](tests)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Railway-purple.svg)](https://cargotrace-production-74561381.up.railway.app)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Web Programming 2 — Final Project (UAS)**  
+> **Live URL:** [https://cargotrace-production-74561381.up.railway.app](https://cargotrace-production-74561381.up.railway.app)  
+> **Author:** Tasya Mardatillah (Sistem Informasi, Jurusan Teknik Elektro, Fakultas Teknik — 2026–2027)  
+> **Dosen Pengampu:** MUHAMMAD IKHWANI, S. Pd.I., M.Sc  
 > *A software portfolio project demonstrating robust engineering, clean architecture, business domain rules, REST APIs, interactive mapping, automated testing, and third-party service integration.*
 
 ---
@@ -305,7 +309,7 @@ Sign in on `/login` using email and password credentials via the **Login** butto
 
 ## 8. Automated Test Suite
 
-CargoTrace includes **32 automated feature and unit tests** with **123 assertions** covering authentication, state machine transitions, delay math, authorization barriers, separated customer/user management, live tracking maps, and REST APIs.
+CargoTrace includes **38 automated feature and unit tests** with **150 assertions** covering authentication, state machine transitions, delay math, authorization barriers, separated customer/user management, live tracking maps, UAS assessment checklist rules, and REST APIs.
 
 ### Running the Tests:
 ```bash
@@ -361,8 +365,16 @@ php artisan test
   ✓ fleet map page auto starts live route movement without group presets
   ✓ api fleet live positions supports shipment filter and enriched fields
 
-  Tests:    32 passed (123 assertions)
-  Duration: 3.70s
+   PASS  Tests\Feature\UasChecklistCoverageTest
+  ✓ chronological tracking rejects retro dated event
+  ✓ exception has type severity status and resolves
+  ✓ search filter and pagination work on shipments web and api
+  ✓ dashboard uses actual database records
+  ✓ external weather and geocoding api endpoints return structured json
+  ✓ cargotrace seeder populates demo accounts and shipments
+
+  Tests:    38 passed (150 assertions)
+  Duration: 3.97s
 ```
 
 ---
@@ -539,7 +551,7 @@ Sistem membandingkan waktu perkiraan tiba terbaru (*Estimated Arrival / ETA*) de
   ```powershell
   php artisan serve
   ```
-- **Menjalankan Pengujian Otomatis (32 Test):**
+- **Menjalankan Pengujian Otomatis (38 Test):**
   ```powershell
   php artisan test
   ```
